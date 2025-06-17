@@ -41,6 +41,7 @@ type PackageOption = {
   price_addon: number;
 };
 
+//
 export default function BookingConfirmationClient({ roomId }: { roomId: string }) {
   const router = useRouter();
   const { user } = useUser();
@@ -186,6 +187,7 @@ export default function BookingConfirmationClient({ roomId }: { roomId: string }
     }
   };
 
+  //function to fetch packages from the database
   const fetchPackages = async () => {
     try {
       console.log("Fetching packages...");
@@ -205,6 +207,7 @@ export default function BookingConfirmationClient({ roomId }: { roomId: string }
     }
   };
 
+  //function to handle package selection
   const handlePackageSelect = (packageId: string) => {
     console.log("Package selected:", packageId);
     
@@ -238,10 +241,11 @@ export default function BookingConfirmationClient({ roomId }: { roomId: string }
     }
   };
   
+//function to navigate to the next step
   const navigateToStep = (newStep: number) => {
     if (newStep === 2 && step === 1) {
       setIsReserving(true);
-      // Simulate a short loading state before navigating to the next step
+      // short loading state before navigating to the next step
       setTimeout(() => {
         setStep(newStep);
         setIsReserving(false);
@@ -255,6 +259,7 @@ export default function BookingConfirmationClient({ roomId }: { roomId: string }
     }
   };
 
+  //function to handle form submission
   const onSubmit = async (data: any) => {
     try {
       setIsSubmitting(true);

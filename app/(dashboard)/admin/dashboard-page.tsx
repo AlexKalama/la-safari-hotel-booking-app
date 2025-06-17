@@ -102,6 +102,7 @@ export default function DashboardPage() {
         });
         break;
     }
+//end of switch statement
 
     const { data: bookings, error } = await supabaseClient
       .from('bookings')

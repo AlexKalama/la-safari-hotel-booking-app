@@ -1,4 +1,4 @@
-// Insert packages sample script
+// Script to insert sample packages into the database
 const { createClient } = require('@supabase/supabase-js');
 require('dotenv').config({ path: '../.env.local' });
 

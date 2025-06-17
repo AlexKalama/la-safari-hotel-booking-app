@@ -65,7 +65,8 @@ export default function ReservationsPage() {
     
     return [];
   };
-
+  
+//function to fetch rooms from the database
   useEffect(() => {
     const fetchRooms = async () => {
       try {
@@ -109,7 +110,7 @@ export default function ReservationsPage() {
   const openBookingDialog = (room: Room) => {
     setLoadingCardRoom(room.id);
     
-    // Simulate a short loading delay before opening the dialog
+    
     setTimeout(() => {
       setSelectedRoom(room);
       setCheckInDate(undefined);

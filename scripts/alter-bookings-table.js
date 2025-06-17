@@ -1,4 +1,4 @@
-// Run this script to add guest_phone column to the bookings table
+// Script to add guest_phone column to the bookings table
 const { createClient } = require('@supabase/supabase-js');
 require('dotenv').config({ path: '../.env.local' });
 

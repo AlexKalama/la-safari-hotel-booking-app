@@ -74,7 +74,7 @@ export default function PaymentPage({ params }: { params: { id: string } }) {
     setIsProcessing(true);
 
     try {
-      // In a real application, you would integrate with a payment gateway here
+      // In a real application, I would integrate with a payment gateway here
       // For now, we'll simulate a successful payment
       
       // Update booking status in database
