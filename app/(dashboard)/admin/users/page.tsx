@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabase";
-import { UserData, updateUserRole, UserRole } from "@/lib/users";
+import type { UserData, UserRole } from "@/lib/users";
+import { updateUserRoleAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -43,7 +44,7 @@ export default function UsersManagementPage() {
     setUpdatingUser(userId);
     try {
       const newRole = currentRole === "admin" ? "user" : "admin";
-      const success = await updateUserRole(userId, newRole);
+      const success = await updateUserRoleAction(userId, newRole);
       
       if (success) {
         // Update the local state

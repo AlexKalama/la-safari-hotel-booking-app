@@ -1,4 +1,5 @@
-import { supabaseClient, supabaseAdmin } from './supabase';
+import { supabaseClient } from './supabase';
+import { supabaseAdmin } from './supabase-admin';
 
 export type UserRole = 'user' | 'admin';
 

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth, useUser } from "@clerk/nextjs";
-import { UserRole } from "@/lib/users";
+import type { UserRole } from "@/lib/users";
 
 interface UserRoleContextType {
   role: UserRole | null;

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { supabaseClient, supabaseAdmin } from "@/lib/supabase";
+import { supabaseClient } from "@/lib/supabase";
 
 // Type definitions
 type Package = {

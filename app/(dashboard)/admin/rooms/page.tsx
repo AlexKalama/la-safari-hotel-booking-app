@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { supabaseClient, supabaseAdmin } from "@/lib/supabase";
+import { supabaseClient } from "@/lib/supabase";
+import { adminInsertRoom, adminDeleteRoom } from "./actions";
 import { uploadImage } from "@/lib/upload";
 
 // Type definitions
@@ -537,10 +538,7 @@ export default function RoomsPage() {
           amenities: JSON.stringify(["Test"])
         };
         
-        const { data: insertData, error: insertError } = await supabaseAdmin
-          .from("rooms")
-          .insert([testRoom])
-          .select();
+        const { data: insertData, error: insertError } = await adminInsertRoom(testRoom);
         
         if (insertError) {
           console.error("Insert test failed:", insertError);
@@ -551,10 +549,7 @@ export default function RoomsPage() {
           
           // Clean up test data
           if (insertData && insertData[0] && insertData[0].id) {
-            await supabaseAdmin
-              .from("rooms")
-              .delete()
-              .eq("id", insertData[0].id);
+            await adminDeleteRoom(insertData[0].id);
           }
         }
       } catch (testError: any) {
@@ -886,10 +881,7 @@ export default function RoomsPage() {
       if (error) {
         console.log("Regular client insert failed, trying with admin client...");
         try {
-          const adminResult = await supabaseAdmin
-            .from("rooms")
-            .insert([roomData])
-            .select();
+          const adminResult = await adminInsertRoom(roomData);
             
           data = adminResult.data;
           error = adminResult.error;
