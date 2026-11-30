@@ -1,342 +1,111 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { format, differenceInDays } from "date-fns";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { RoomAvailabilityCalendar } from "@/components/room-availability-calendar";
-import { supabaseClient } from "@/lib/supabase";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { ArrowRight } from "lucide-react";
+import { getMyStays, type Stay } from "@/lib/stays";
+import { getProfile } from "@/lib/supabase/server";
+import { StatusPill } from "@/components/stays/status";
+import { formatKES, formatStayDate } from "@/lib/booking";
 
-type Room = {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  amenities: string[] | string;
-  image_url: string;
-};
+export const metadata: Metadata = { title: "My stays · La Safari Hotel" };
+export const dynamic = "force-dynamic";
 
-export default function ReservationsPage() {
-  const router = useRouter();
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [checkInDate, setCheckInDate] = useState<Date>();
-  const [checkOutDate, setCheckOutDate] = useState<Date>();
-  const [isLoading, setIsLoading] = useState(true);
-  const [bookingRoom, setBookingRoom] = useState<string | null>(null);
-  const [guestCount, setGuestCount] = useState({ adults: 1, children: 0 });
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
-  const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
-  const [loadingCardRoom, setLoadingCardRoom] = useState<string | null>(null);
+const label = "text-[10px] font-semibold uppercase tracking-[0.38em]";
 
-  // Helper function to parse amenities from different formats
-  const parseAmenities = (amenities: any): string[] => {
-    if (!amenities) return [];
-    
-    if (typeof amenities === 'string') {
-      try {
-        // Try to parse as JSON string
-        return JSON.parse(amenities);
-      } catch (e) {
-        // If it's not valid JSON, split by comma
-        return amenities.split(',').map((item: string) => item.trim()).filter(Boolean);
-      }
-    }
-    
-    if (Array.isArray(amenities)) {
-      return amenities;
-    }
-    
-    return [];
-  };
-  
-//function to fetch rooms from the database
-  useEffect(() => {
-    const fetchRooms = async () => {
-      try {
-        const { data, error } = await supabaseClient.from("rooms").select("*");
+// A stay as a ticket: photo stub, big dates, a perforated edge and the next step.
+function Ticket({ s }: { s: Stay }) {
+  const live = s.status === "pending" || s.status === "confirmed";
+  return (
+    <Link href={s.status === "pending" ? `/reservations/${s.id}/pay` : `/reservations/${s.id}`} className="group block">
+      <article className={`relative grid overflow-hidden rounded-[26px] bg-sand-50 shadow-[0_30px_70px_-40px_rgba(10,26,41,0.55)] ring-1 ring-navy-900/5 transition duration-500 group-hover:-translate-y-1 sm:grid-cols-[220px_1fr_auto] ${live ? "" : "opacity-70"}`}>
+        <div className="relative aspect-[16/9] sm:aspect-auto">
+          <Image src={s.rooms?.image_url || "/images/room-placeholder.jpg"} alt={s.rooms?.name ?? "Room"} fill sizes="(min-width:640px) 220px, 100vw" quality={65} className="object-cover transition-transform duration-700 group-hover:scale-105" />
+        </div>
+        <div className="p-6 sm:p-7">
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusPill stay={s} />
+            <span className={`${label} text-navy-700/50`}>Ref {s.id.slice(0, 8).toUpperCase()}</span>
+          </div>
+          <h3 className="mt-3 font-serif text-3xl leading-tight">{s.rooms?.name ?? "Room"}</h3>
+          <div className="mt-4 flex items-center gap-4">
+            <div>
+              <p className={`${label} text-yellow-700`}>In</p>
+              <p className="font-serif text-2xl">{formatStayDate(s.check_in_date, { day: "numeric", month: "short" })}</p>
+            </div>
+            <span className="h-px w-10 bg-navy-900/25" />
+            <div>
+              <p className={`${label} text-yellow-700`}>Out</p>
+              <p className="font-serif text-2xl">{formatStayDate(s.check_out_date, { day: "numeric", month: "short", year: "numeric" })}</p>
+            </div>
+          </div>
+        </div>
+        {/* perforated stub */}
+        <div className="relative flex items-center justify-between gap-4 border-t border-dashed border-navy-900/20 p-6 sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:px-8">
+          <span className="absolute -top-3 left-[-12px] hidden h-6 w-6 rounded-full bg-sand-100 sm:-left-3 sm:top-[-12px] sm:block" />
+          <span className="absolute -bottom-3 left-[-12px] hidden h-6 w-6 rounded-full bg-sand-100 sm:-left-3 sm:bottom-[-12px] sm:block" />
+          <p className="font-serif text-3xl">{formatKES(s.total_price)}</p>
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-navy-900">
+            {s.status === "pending" ? "Pay now" : "View"} <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+          </span>
+        </div>
+      </article>
+    </Link>
+  );
+}
 
-        if (error) throw error;
-        setRooms(data || []);
-      } catch (error) {
-        console.error("Error fetching rooms:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchRooms();
-  }, []);
-
-  const bookRoom = (room: Room) => {
-    if (!checkInDate || !checkOutDate) {
-      alert("Please select check-in and check-out dates");
-      return;
-    }
-
-    // Show loading state for this specific room
-    setBookingRoom(room.id);
-
-    // Store booking data in local storage
-    localStorage.setItem("selectedRoom", JSON.stringify(room));
-    localStorage.setItem("checkInDate", checkInDate.toISOString());
-    localStorage.setItem("checkOutDate", checkOutDate.toISOString());
-    localStorage.setItem("guestCount", JSON.stringify(guestCount));
-
-    // Keep dialog open during loading and navigate to booking confirmation page after delay
-    setTimeout(() => {
-      setIsBookingDialogOpen(false);
-      router.push(`/reservations/${room.id}`);
-    }, 1500); // Slightly longer delay to show the loading state
-  };
-
-  // Function to open the booking dialog for a room
-  const openBookingDialog = (room: Room) => {
-    setLoadingCardRoom(room.id);
-    
-    
-    setTimeout(() => {
-      setSelectedRoom(room);
-      setCheckInDate(undefined);
-      setCheckOutDate(undefined);
-      setIsBookingDialogOpen(true);
-      setLoadingCardRoom(null);
-    }, 500);
-  };
+export default async function MyStaysPage() {
+  const [stays, me] = await Promise.all([getMyStays(), getProfile()]);
+  const today = new Date().toISOString().slice(0, 10);
+  const due = stays.filter((s) => s.status === "pending");
+  const upcoming = stays.filter((s) => s.status === "confirmed" && s.check_out_date >= today);
+  const past = stays.filter((s) => !due.includes(s) && !upcoming.includes(s)).reverse();
+  const first = (me?.full_name || "").split(" ")[0];
 
   return (
-    <div className="container mx-auto py-12 px-4">
-      <h1 className="text-3xl font-bold text-yellow-800 mb-6">
-        Available Rooms
-      </h1>
+    <div className="paper min-h-[70svh] text-navy-900">
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 md:py-24">
+        <p className={`${label} text-yellow-700`}>(My stays)</p>
+        <h1 className="mt-4 font-serif text-[clamp(3.2rem,8vw,7.5rem)] leading-[0.86] tracking-[-0.04em]">
+          {first ? (
+            <>
+              Karibu, <em className="text-yellow-600">{first}.</em>
+            </>
+          ) : (
+            <>
+              Your <em className="text-yellow-600">stays.</em>
+            </>
+          )}
+        </h1>
 
-      {/* Room listings */}
-      {isLoading ? (
-        <div className="flex justify-center items-center h-64">
-          <div className="flex flex-col items-center">
-            <svg className="animate-spin -ml-1 mr-3 h-8 w-8 text-yellow-800" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p className="mt-2">Loading available rooms...</p>
+        {stays.length === 0 ? (
+          <div className="mt-14 rounded-[28px] border border-dashed border-navy-900/20 p-12 text-center">
+            <p className="font-serif text-4xl">No stays yet.</p>
+            <p className="mt-3 text-navy-700/70">Pick a room and your dates. It takes about a minute.</p>
+            <Link href="/rooms" className="mt-7 inline-flex items-center gap-2 rounded-full bg-navy-900 px-6 py-3 font-semibold text-sand-50 hover:bg-navy-700">
+              Browse rooms <ArrowRight size={16} />
+            </Link>
           </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {rooms.map((room) => (
-            <Card key={room.id} className="overflow-hidden h-full flex flex-col">
-              <div className="h-56 relative">
-                <Image
-                  src={room.image_url || "/images/room-placeholder.jpg"}
-                  alt={room.name}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute top-2 right-2 bg-yellow-800 text-white px-3 py-1 rounded-full text-sm font-medium">
-                  KES {room.price.toLocaleString()}/night
-                </div>
-              </div>
-              <CardHeader className="pb-2">
-                <CardTitle>{room.name}</CardTitle>
-                <CardDescription className="flex items-center text-gray-600">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                  Best location
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pb-2">
-                <p className="text-gray-600 mb-4 line-clamp-2">{room.description}</p>
-                <div className="space-y-2">
-                  <h3 className="font-medium text-sm">Room includes:</h3>
-                  <ul className="grid grid-cols-2 gap-x-2 gap-y-1">
-                    {parseAmenities(room.amenities).map((amenity, index) => (
-                      <li key={index} className="flex items-center text-sm">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          className="w-4 h-4 mr-2 text-green-500"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                        {amenity}
-                      </li>
+        ) : (
+          <div className="mt-14 space-y-14">
+            {[
+              ["Awaiting payment", due],
+              ["Upcoming", upcoming],
+              ["Past & cancelled", past],
+            ].map(([title, list]) =>
+              (list as Stay[]).length ? (
+                <section key={title as string}>
+                  <p className={`${label} mb-5 text-navy-700/60`}>{title as string}</p>
+                  <div className="space-y-5">
+                    {(list as Stay[]).map((s) => (
+                      <Ticket key={s.id} s={s} />
                     ))}
-                  </ul>
-                </div>
-              </CardContent>
-              <CardFooter className="mt-auto">
-                <Button
-                  className="w-full bg-yellow-700 hover:bg-yellow-800"
-                  onClick={() => openBookingDialog(room)}
-                  disabled={loadingCardRoom === room.id}
-                >
-                  {loadingCardRoom === room.id ? (
-                    <>
-                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Processing...
-                    </>
-                  ) : "Book This Room"}
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {/* Booking Dialog */}
-      <Dialog 
-        open={isBookingDialogOpen} 
-        onOpenChange={setIsBookingDialogOpen}
-      >
-        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-yellow-800">Book Your Stay</DialogTitle>
-            {selectedRoom && (
-              <DialogDescription className="text-sm text-gray-500">
-                {selectedRoom.name} - KES {selectedRoom.price.toLocaleString()}/night
-              </DialogDescription>
-            )}
-          </DialogHeader>
-
-          <div className="space-y-6 py-4">
-            {selectedRoom && (
-              <>
-                <div className="relative h-40 w-full overflow-hidden rounded-lg">
-                  <Image
-                    src={selectedRoom.image_url || "/images/room-placeholder.jpg"}
-                    alt={selectedRoom.name}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <h3 className="font-medium mb-2">Your Stay Details</h3>
-                  <RoomAvailabilityCalendar 
-                    roomId={selectedRoom.id}
-                    selectedCheckIn={checkInDate}
-                    selectedCheckOut={checkOutDate}
-                    onCheckInChange={setCheckInDate}
-                    onCheckOutChange={setCheckOutDate}
-                  />
-
-                  <div className="mt-4">
-                    <h3 className="font-medium mb-2">Guests</h3>
-                    <div className="flex items-center space-x-4">
-                      <div>
-                        <label className="text-xs text-gray-500">Adults</label>
-                        <div className="flex items-center mt-1">
-                          <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="h-8 w-8 p-0" 
-                            onClick={() => setGuestCount(prev => ({...prev, adults: Math.max(1, prev.adults - 1)}))}
-                          >-</Button>
-                          <span className="mx-2 w-8 text-center">{guestCount.adults}</span>
-                          <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="h-8 w-8 p-0" 
-                            onClick={() => setGuestCount(prev => ({...prev, adults: prev.adults + 1}))}
-                          >+</Button>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="text-xs text-gray-500">Children</label>
-                        <div className="flex items-center mt-1">
-                          <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="h-8 w-8 p-0" 
-                            onClick={() => setGuestCount(prev => ({...prev, children: Math.max(0, prev.children - 1)}))}
-                          >-</Button>
-                          <span className="mx-2 w-8 text-center">{guestCount.children}</span>
-                          <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="h-8 w-8 p-0" 
-                            onClick={() => setGuestCount(prev => ({...prev, children: prev.children + 1}))}
-                          >+</Button>
-                        </div>
-                      </div>
-                    </div>
                   </div>
-                </div>
-
-                {checkInDate && checkOutDate && (
-                  <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
-                    <div className="flex items-center text-green-800">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                      </svg>
-                      <span className="font-medium">Your stay: {format(checkInDate, "PP")} to {format(checkOutDate, "PP")}</span>
-                    </div>
-                    <div className="mt-2 flex justify-between items-center">
-                      <div className="text-green-800">
-                        <span>{differenceInDays(checkOutDate, checkInDate)} nights • {guestCount.adults} adults, {guestCount.children} children</span>
-                      </div>
-                      <div className="font-bold text-green-800">
-                        KES {(selectedRoom.price * differenceInDays(checkOutDate, checkInDate)).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
+                </section>
+              ) : null
             )}
           </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsBookingDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-yellow-700 hover:bg-yellow-800 relative"
-              onClick={() => selectedRoom && bookRoom(selectedRoom)}
-              disabled={!checkInDate || !checkOutDate || bookingRoom === selectedRoom?.id}
-            >
-              {bookingRoom === selectedRoom?.id ? (
-                <>
-                  <span className="opacity-0">Book Now</span>
-                  <svg className="animate-spin h-5 w-5 absolute" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                </>
-              ) : "Book Now"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+      </div>
     </div>
   );
 }

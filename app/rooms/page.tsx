@@ -1,248 +1,228 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { supabaseClient } from "@/lib/supabase";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { ArrowRight, Users, Search } from "lucide-react";
+import { ScrollFx } from "@/components/landing/scroll-fx";
+import { TiltCard } from "@/components/rooms/tilt-card";
+import { getRooms, getBusy, isFree } from "@/lib/rooms";
+import { addDays, formatKES, formatStayDate, isISODate, nightsBetween, toISODate } from "@/lib/booking";
 
-// Type definitions for our data
-type Room = {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  amenities: string[];
-  image_url: string;
-  capacity: number;
-};
+export const metadata: Metadata = { title: "Rooms & suites · La Safari Hotel" };
+export const dynamic = "force-dynamic";
 
-export default function RoomsPage() {
-  const router = useRouter();
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+const label = "text-[10px] font-semibold uppercase tracking-[0.38em]";
+const d = (s: number) => ({ ["--d" as string]: `${s}s` }) as React.CSSProperties;
 
-  useEffect(() => {
-    const fetchRooms = async () => {
-      try {
-        setIsLoading(true);
-        const { data, error } = await supabaseClient
-          .from("rooms")
-          .select("*")
-          .order("created_at", { ascending: false });
+export default async function RoomsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const today = toISODate(new Date());
+  const checkIn = isISODate(sp.in) && sp.in >= today ? sp.in : null;
+  const checkOut = checkIn && isISODate(sp.out) && sp.out > checkIn ? sp.out : null;
+  const guests = Math.min(12, Math.max(1, Number(sp.guests) || 2));
+  const searching = Boolean(checkIn && checkOut);
+  const nights = searching ? nightsBetween(checkIn!, checkOut!) : 0;
 
-        if (error) {
-          throw error;
-        }
-        
-        // Parse amenities if they're stored as JSON string
-        const processedRooms = (data || []).map(room => ({
-          ...room,
-          amenities: room.amenities ? 
-            (typeof room.amenities === 'string' ? 
-              JSON.parse(room.amenities) : room.amenities) : []
-        }));
-        
-        setRooms(processedRooms);
-      } catch (error) {
-        console.error("Error fetching rooms:", error);
-        toast.error("Failed to load rooms. Please try again later.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const [rooms, busy] = await Promise.all([getRooms(), searching ? getBusy() : Promise.resolve([])]);
+  const list = rooms.map((r) => {
+    const fits = r.capacity >= guests;
+    const free = searching ? isFree(busy.filter((b) => b.room_id === r.id), checkIn!, checkOut!) : true;
+    return { ...r, fits, free, ok: fits && free };
+  });
+  // available rooms first when searching
+  if (searching) list.sort((a, b) => Number(b.ok) - Number(a.ok));
+  const available = list.filter((r) => r.ok).length;
 
-    fetchRooms();
-  }, []);
-
-  const handleBookNow = (room: Room) => {
-    // Store selected room in local storage
-    localStorage.setItem("selectedRoom", JSON.stringify(room));
-    // Navigate to reservations page
-    router.push("/reservations");
-  };
-
-  const handleViewDetails = (room: Room) => {
-    setSelectedRoom(room);
+  const q = (r: { id: string }) => {
+    const p = new URLSearchParams();
+    if (checkIn) p.set("in", checkIn);
+    if (checkOut) p.set("out", checkOut);
+    p.set("adults", String(guests));
+    return `/rooms/${r.id}?${p.toString()}`;
   };
 
   return (
-    <div className="container mx-auto py-12 px-4">
-      <div className="max-w-3xl mx-auto text-center mb-12">
-        <h1 className="text-4xl font-bold text-yellow-800 mb-4">Our Luxurious Rooms</h1>
-        <p className="text-gray-600">
-          Experience comfort and elegance in our carefully designed rooms. 
-          Each room offers a unique atmosphere with modern amenities to make your stay memorable.
-        </p>
-      </div>
+    <div className="bg-navy-950">
+      <ScrollFx />
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(3)].map((_, index) => (
-            <Card key={index} className="overflow-hidden">
-              <Skeleton className="h-56 w-full" />
-              <CardHeader>
-                <Skeleton className="h-6 w-3/4 mb-2" />
-                <Skeleton className="h-4 w-1/2" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-4 w-2/3" />
-              </CardContent>
-              <CardFooter>
-                <Skeleton className="h-10 w-full" />
-              </CardFooter>
-            </Card>
-          ))}
+      {/* ───────────── Hero + search ───────────── */}
+      <section data-hero className="relative isolate min-h-[92svh] overflow-hidden text-sand-50">
+        <div className="curtain curtain-top" aria-hidden />
+        <div className="curtain curtain-bottom" aria-hidden />
+        <div className="absolute inset-0 -z-10 will-change-transform" style={{ transform: "translate3d(0, calc(var(--sy, 0) * 0.3px), 0)" }}>
+          <Image src="/images/room-3.jpg" alt="A suite at La Safari Hotel" fill priority sizes="100vw" quality={72} className="animate-kenburns object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/80 via-navy-950/30 to-navy-950" />
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {rooms.map((room) => (
-            <Card key={room.id} className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow">
-              <div className="h-56 relative">
-                <Image
-                  src={room.image_url || "/images/room-placeholder.jpg"}
-                  alt={room.name}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <CardHeader>
-                <div className="flex justify-between items-start">
-                  <div>
-                    <CardTitle className="text-xl">{room.name}</CardTitle>
-                    <CardDescription className="text-lg font-semibold text-yellow-800 mt-1">
-                      KES {room.price.toLocaleString()}/night
-                    </CardDescription>
-                  </div>
-                  <Badge variant="outline" className="flex items-center gap-1">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-users">
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                    {room.capacity}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="flex-grow">
-                <p className="text-gray-600 line-clamp-3 mb-4">{room.description}</p>
-                {room.amenities && room.amenities.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {room.amenities.slice(0, 3).map((amenity, index) => (
-                      <Badge key={index} variant="secondary" className="text-xs">
-                        {amenity}
-                      </Badge>
-                    ))}
-                    {room.amenities.length > 3 && (
-                      <Badge variant="secondary" className="text-xs">
-                        +{room.amenities.length - 3} more
-                      </Badge>
-                    )}
-                  </div>
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden" aria-hidden />
+
+        <div className="relative mx-auto flex min-h-[92svh] max-w-[96rem] flex-col justify-end gap-10 px-5 pb-12 pt-32 sm:px-8">
+          <div>
+            <p className={`fade-in text-sand-100/80 ${label}`} style={d(1.3)}>
+              N° 03 — Rooms & suites
+            </p>
+            <h1 className="mt-5 font-serif text-[19vw] leading-[0.8] tracking-[-0.045em] sm:text-[clamp(4.6rem,12vw,13rem)]">
+              <span className="block overflow-hidden pb-[0.06em]">
+                <span className="rise block" style={d(1.0)}>
+                  Sleep by
+                </span>
+              </span>
+              <span className="block overflow-hidden pb-[0.1em]">
+                <span className="rise block italic text-yellow-300" style={d(1.15)}>
+                  the ocean.
+                </span>
+              </span>
+            </h1>
+          </div>
+
+          {/* availability search: a plain form, so it works before JavaScript loads */}
+          <form action="/rooms" method="get" className="fade-in grid gap-2 rounded-[26px] border border-sand-50/15 bg-navy-900/55 p-2 backdrop-blur-xl sm:grid-cols-[1fr_1fr_0.7fr_auto]" style={d(1.6)}>
+            <label className="rounded-[20px] px-5 py-3 transition hover:bg-sand-50/5">
+              <span className={`${label} block text-yellow-300`}>Check-in</span>
+              <input type="date" name="in" required min={today} defaultValue={checkIn ?? ""} className="mt-1 w-full bg-transparent text-[15px] text-sand-50 outline-none [color-scheme:dark]" />
+            </label>
+            <label className="rounded-[20px] px-5 py-3 transition hover:bg-sand-50/5">
+              <span className={`${label} block text-yellow-300`}>Check-out</span>
+              <input type="date" name="out" required min={addDays(today, 1)} defaultValue={checkOut ?? ""} className="mt-1 w-full bg-transparent text-[15px] text-sand-50 outline-none [color-scheme:dark]" />
+            </label>
+            <label className="rounded-[20px] px-5 py-3 transition hover:bg-sand-50/5">
+              <span className={`${label} block text-yellow-300`}>Guests</span>
+              <select name="guests" defaultValue={String(guests)} className="mt-1 w-full bg-transparent text-[15px] text-sand-50 outline-none [&>option]:text-navy-900">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n} guest{n > 1 ? "s" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="flex items-center justify-center gap-2 rounded-[20px] bg-yellow-600 px-7 py-4 text-sm font-semibold transition hover:bg-yellow-500">
+              <Search size={16} /> Check availability
+            </button>
+          </form>
+        </div>
+      </section>
+
+      {/* ───────────── Results ───────────── */}
+      <section className="paper relative text-navy-900">
+        <div className="mx-auto max-w-[96rem] px-5 py-20 sm:px-8 md:py-28">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-6 border-b border-navy-900/15 pb-8">
+            <div data-reveal>
+              <p className={`${label} text-yellow-700`}>{searching ? "(Your stay)" : "(The collection)"}</p>
+              <h2 className="mt-4 font-serif text-[clamp(2.6rem,5.5vw,5.4rem)] leading-[0.92] tracking-[-0.03em]">
+                {searching ? (
+                  <>
+                    {available} {available === 1 ? "room" : "rooms"} <em className="text-yellow-600">free</em> for your dates.
+                  </>
+                ) : (
+                  <>
+                    {rooms.length} rooms, <em className="text-yellow-600">each its own.</em>
+                  </>
                 )}
-              </CardContent>
-              <CardFooter className="pt-2 gap-2 grid grid-cols-2">
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" onClick={() => handleViewDetails(room)}>
-                      View Details
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-3xl">
-                    <DialogHeader>
-                      <DialogTitle className="text-2xl">{room.name}</DialogTitle>
-                      <DialogDescription className="text-lg font-semibold text-yellow-800">
-                        KES {room.price.toLocaleString()}/night
-                      </DialogDescription>
-                    </DialogHeader>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-                      <div className="relative h-60 md:h-full rounded-md overflow-hidden">
-                        <Image
-                          src={room.image_url || "/images/room-placeholder.jpg"}
-                          alt={room.name}
-                          fill
-                          className="object-cover"
-                        />
-                      </div>
-                      
-                      <div className="space-y-4">
-                        <p>{room.description}</p>
-                        
-                        <div>
-                          <h3 className="font-medium mb-2">Room Details:</h3>
-                          <ul className="grid grid-cols-2 gap-y-1">
-                            <li className="flex items-center gap-2 text-sm">
-                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-yellow-700">
-                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                                <circle cx="9" cy="7" r="4" />
-                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                              </svg>
-                              Capacity: {room.capacity} persons
-                            </li>
-                          </ul>
-                        </div>
-                        
-                        <div>
-                          <h3 className="font-medium mb-2">Amenities:</h3>
-                          <div className="grid grid-cols-2 gap-1">
-                            {room.amenities && room.amenities.map((amenity, index) => (
-                              <div key={index} className="flex items-center gap-2 text-sm">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-green-600">
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                                {amenity}
-                              </div>
-                            ))}
+              </h2>
+            </div>
+            {searching && (
+              <div className="text-right" data-reveal style={d(0.1)}>
+                <p className="font-serif text-2xl">
+                  {formatStayDate(checkIn!, { day: "numeric", month: "short" })} → {formatStayDate(checkOut!, { day: "numeric", month: "short", year: "numeric" })}
+                </p>
+                <p className={`${label} mt-2 text-navy-700/60`}>
+                  {nights} night{nights > 1 ? "s" : ""} · {guests} guest{guests > 1 ? "s" : ""} ·{" "}
+                  <Link href="/rooms" className="underline underline-offset-4 hover:text-yellow-700">
+                    clear
+                  </Link>
+                </p>
+              </div>
+            )}
+          </div>
+
+          {rooms.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-navy-900/20 p-16 text-center">
+              <p className="font-serif text-4xl">Rooms are being prepared.</p>
+              <p className="mt-3 text-navy-700/70">Please check back shortly, or contact us to book directly.</p>
+            </div>
+          ) : (
+            <div className="grid gap-8 lg:grid-cols-2">
+              {list.map((r, i) => {
+                const feature = i === 0;
+                return (
+                  <div key={r.id} data-reveal style={d((i % 2) * 0.08)} className={feature ? "lg:col-span-2" : ""}>
+                    <TiltCard strength={feature ? 3 : 5} className="rounded-[28px]">
+                      <article
+                        className={`overflow-hidden rounded-[28px] bg-navy-900 text-sand-50 shadow-[0_40px_80px_-40px_rgba(10,26,41,0.6)] ${feature ? "lg:grid lg:grid-cols-[1.35fr_1fr]" : ""} ${
+                          searching && !r.ok ? "opacity-60 saturate-50" : ""
+                        }`}
+                      >
+                        <Link href={q(r)} className={`relative block overflow-hidden ${feature ? "aspect-[4/3] lg:aspect-auto lg:min-h-[520px]" : "aspect-[4/3]"}`}>
+                          <Image
+                            src={r.image_url!}
+                            alt={r.name}
+                            fill
+                            sizes={feature ? "(min-width:1024px) 60vw, 100vw" : "(min-width:1024px) 48vw, 100vw"}
+                            quality={72}
+                            className="object-cover transition-transform duration-[1400ms] ease-out group-hover/tilt:scale-[1.06]"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-navy-950/70 via-transparent to-navy-950/20" />
+                          <span className="absolute left-5 top-5 font-serif text-[clamp(3.5rem,7vw,6rem)] italic leading-none text-sand-50/90 [text-shadow:0_4px_30px_rgba(0,0,0,0.35)]">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          {searching && (
+                            <span
+                              className={`absolute right-5 top-5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] backdrop-blur ${
+                                r.ok ? "bg-emerald-500/85 text-white" : "bg-navy-950/75 text-sand-100"
+                              }`}
+                            >
+                              {r.ok ? "Available" : !r.fits ? `Sleeps ${r.capacity}` : "Booked"}
+                            </span>
+                          )}
+                        </Link>
+
+                        <div className={`flex flex-col justify-between gap-8 p-7 sm:p-9 ${feature ? "lg:p-12" : ""}`}>
+                          <div>
+                            <div className={`flex items-center gap-3 text-yellow-300 ${label}`}>
+                              <Users size={13} /> Up to {r.capacity} guests
+                            </div>
+                            <h3 className={`mt-4 font-serif leading-[0.92] tracking-[-0.02em] ${feature ? "text-[clamp(2.8rem,4.6vw,4.6rem)]" : "text-[clamp(2.4rem,3.4vw,3.4rem)]"}`}>{r.name}</h3>
+                            {r.description && <p className="mt-4 max-w-md text-[15px] leading-relaxed text-sand-100/70">{r.description}</p>}
+                            <ul className="mt-6 flex flex-wrap gap-2">
+                              {r.amenities.slice(0, feature ? 6 : 4).map((a) => (
+                                <li key={a} className="rounded-full border border-sand-50/15 px-3 py-1.5 text-[12px] text-sand-100/80">
+                                  {a}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="flex flex-wrap items-end justify-between gap-5 border-t border-sand-50/10 pt-6">
+                            <div>
+                              <p className="font-serif text-[clamp(2.2rem,3.2vw,3rem)] leading-none">
+                                {formatKES(r.price)}
+                                <span className="ml-2 font-sans text-[12px] text-sand-100/55">/ night</span>
+                              </p>
+                              {searching && r.ok && (
+                                <p className={`${label} mt-2 text-yellow-300`}>
+                                  {formatKES(r.price * nights)} for {nights} night{nights > 1 ? "s" : ""}
+                                </p>
+                              )}
+                            </div>
+                            <Link
+                              href={q(r)}
+                              aria-disabled={searching && !r.ok}
+                              className="group/btn inline-flex items-center gap-3 rounded-full bg-sand-50 py-3 pl-5 pr-2.5 text-sm font-semibold text-navy-900 transition hover:bg-yellow-300"
+                            >
+                              {searching && !r.ok ? "Other dates" : "Reserve"}
+                              <span className="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-sand-50 transition-transform duration-500 group-hover/btn:rotate-[-45deg]">
+                                <ArrowRight size={15} />
+                              </span>
+                            </Link>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                    
-                    <Separator />
-                    
-                    <DialogFooter className="sm:justify-start">
-                      <Button 
-                        className="w-full sm:w-auto bg-yellow-700 hover:bg-yellow-800"
-                        onClick={() => {
-                          handleBookNow(room);
-                        }}
-                      >
-                        Book This Room
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-                
-                <Button 
-                  className="bg-yellow-700 hover:bg-yellow-800"
-                  onClick={() => handleBookNow(room)}
-                >
-                  Book Now
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-          
-          {rooms.length === 0 && !isLoading && (
-            <div className="col-span-full flex flex-col items-center justify-center p-8 text-center">
-              <p className="text-gray-500 mb-4">No rooms are currently available.</p>
-              <p className="text-sm text-gray-400">Please check back later or contact us for assistance.</p>
+                      </article>
+                    </TiltCard>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
-      )}
+      </section>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { requireAdmin } from "@/lib/supabase/server";
 
 // Define Booking type
 export interface Booking {
@@ -25,6 +26,8 @@ export interface Booking {
 }
 
 export async function getBookings(): Promise<Booking[]> {
+  await requireAdmin();
+  await supabaseAdmin.rpc("release_expired_holds");
   const { data, error } = await supabaseAdmin
     .from("bookings")
     .select(`

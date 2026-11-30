@@ -23,6 +23,9 @@ import {
 } from "@/components/ui/select";
 import { CalendarIcon, ArrowUpDown, User, Mail, Home, Package, Clock, CreditCard, CalendarCheck, CalendarX } from "lucide-react";
 import { Booking } from "./actions";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { adminSetBookingStatus, adminResendConfirmation } from "@/app/actions/booking";
 import { 
   Dialog,
   DialogContent,
@@ -44,6 +47,17 @@ export function BookingsClient({ initialBookings }: BookingsClientProps) {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [selectedBooking, setSelectedBooking] = React.useState<Booking | null>(null);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [busy, startAction] = React.useTransition();
+  const router = useRouter();
+
+  const act = (fn: () => Promise<{ error: string } | { ok: true }>, done: string, patch?: Partial<Booking>) =>
+    startAction(async () => {
+      const r = await fn();
+      if ("error" in r) return void toast.error(r.error);
+      toast.success(done);
+      if (patch && selectedBooking) setSelectedBooking({ ...selectedBooking, ...patch });
+      router.refresh();
+    });
   const bookingsPerPage = 10;
 
   // Filter and sort bookings
@@ -453,20 +467,36 @@ export function BookingsClient({ initialBookings }: BookingsClientProps) {
               </div>
 
               <DialogFooter className="flex justify-between items-center border-t pt-4">
-                <div className="flex gap-2">
-                  <Button 
-                    variant="destructive" 
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="destructive"
                     size="sm"
-                    disabled={selectedBooking.status === "cancelled"}
+                    disabled={busy || selectedBooking.status === "cancelled" || selectedBooking.status === "completed"}
+                    onClick={() =>
+                      confirm("Cancel this booking? Paid bookings are marked refunded and the guest is emailed.") &&
+                      act(() => adminSetBookingStatus(selectedBooking.id, "cancelled"), "Booking cancelled", {
+                        status: "cancelled",
+                        payment_status: selectedBooking.payment_status === "paid" ? "refunded" : selectedBooking.payment_status,
+                      })
+                    }
                   >
-                    Cancel Booking
+                    Cancel booking
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="border-indigo-200 text-indigo-600"
+                    disabled={busy || selectedBooking.status !== "confirmed"}
+                    onClick={() => act(() => adminSetBookingStatus(selectedBooking.id, "completed"), "Marked as completed", { status: "completed" })}
                   >
-                    Send Receipt
+                    Mark completed
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || selectedBooking.payment_status !== "paid"}
+                    onClick={() => act(() => adminResendConfirmation(selectedBooking.id), "Receipt sent to the guest")}
+                  >
+                    Send receipt
                   </Button>
                 </div>
                 <Button 

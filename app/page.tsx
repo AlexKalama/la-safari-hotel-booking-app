@@ -78,7 +78,7 @@ export default function HomePage() {
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/reservations"
+                href="/rooms"
                 className="group inline-flex items-center gap-3 rounded-full bg-sand-50 py-3.5 pl-6 pr-3 text-sm font-semibold text-navy-900 transition hover:bg-yellow-300"
               >
                 Book your stay
@@ -86,8 +86,8 @@ export default function HomePage() {
                   <ArrowRight size={15} />
                 </span>
               </Link>
-              <Link href="/rooms" className="inline-flex items-center gap-2 rounded-full border border-sand-50/35 px-6 py-3.5 text-sm font-medium text-sand-50 backdrop-blur-sm transition hover:bg-sand-50/10">
-                Explore rooms
+              <Link href="/amenities" className="inline-flex items-center gap-2 rounded-full border border-sand-50/35 px-6 py-3.5 text-sm font-medium text-sand-50 backdrop-blur-sm transition hover:bg-sand-50/10">
+                Explore the hotel
               </Link>
             </div>
             <div className={`hidden items-center gap-4 text-sand-100/70 lg:flex ${label}`}>
@@ -203,8 +203,8 @@ export default function HomePage() {
                   <ArrowRight size={15} />
                 </span>
               </Link>
-              <Link href="/reservations" className="inline-flex items-center rounded-full border border-navy-900/25 px-6 py-3.5 text-sm font-medium transition hover:bg-navy-900/5">
-                Check dates
+              <Link href="/rooms" className="inline-flex items-center rounded-full border border-navy-900/25 px-6 py-3.5 text-sm font-medium transition hover:bg-navy-900/5">
+                Compare rooms
               </Link>
             </div>
           </div>
@@ -262,7 +262,7 @@ export default function HomePage() {
           </h2>
           <div className="mt-12 flex flex-wrap items-center gap-4" data-reveal style={d(0.18)}>
             <Link
-              href="/reservations"
+              href="/rooms"
               className="group inline-flex items-center gap-3 rounded-full bg-navy-950 py-4 pl-7 pr-3.5 text-[15px] font-semibold text-sand-50 transition hover:bg-navy-800"
             >
               Reserve your dates

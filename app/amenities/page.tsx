@@ -270,7 +270,7 @@ export default function AmenitiesPage() {
             Your lounger is <em className="text-navy-950">waiting.</em>
           </h2>
           <div className="mt-12 flex flex-wrap items-center gap-4" data-reveal style={d(0.18)}>
-            <Link href="/reservations" className="group inline-flex items-center gap-3 rounded-full bg-navy-950 py-4 pl-7 pr-3.5 text-[15px] font-semibold text-sand-50 transition hover:bg-navy-800">
+            <Link href="/rooms" className="group inline-flex items-center gap-3 rounded-full bg-navy-950 py-4 pl-7 pr-3.5 text-[15px] font-semibold text-sand-50 transition hover:bg-navy-800">
               Book your stay
               <span className="grid h-9 w-9 place-items-center rounded-full bg-sand-50 text-navy-950 transition-transform duration-500 group-hover:rotate-[-45deg]">
                 <ArrowRight size={16} />

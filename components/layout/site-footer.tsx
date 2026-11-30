@@ -10,7 +10,7 @@ const EXPLORE = [
   { name: "Rooms", href: "/rooms" },
 ];
 const PLAN = [
-  { name: "Reservations", href: "/reservations" },
+  { name: "My stays", href: "/reservations" },
   { name: "Contact", href: "/contact" },
   { name: "Log in", href: "/sign-in" },
   { name: "Create account", href: "/sign-up" },
@@ -28,7 +28,7 @@ export function SiteFooter() {
               A white house on the Swahili coast. <em className="text-yellow-300">Karibu.</em>
             </p>
             <Link
-              href="/reservations"
+              href="/rooms"
               className="group mt-8 inline-flex items-center gap-2 border-b border-yellow-300/60 pb-1 text-sm font-semibold text-sand-50 transition hover:border-sand-50"
             >
               Book your stay

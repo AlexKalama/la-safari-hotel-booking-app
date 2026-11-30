@@ -1,7 +1,9 @@
 "use client"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { supabaseClient } from "@/lib/supabase";
+import { useSession } from "@/context/user-role";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -96,11 +98,33 @@ export function DashboardSidebar() {
           ))}
         </div>
         <div className="p-4 border-t">
-          <div className="flex items-center gap-3">
-            <UserButton afterSignOutUrl="/" />
-            <div className="text-sm font-medium">Admin Account</div>
-          </div>
+          <AdminAccount />
         </div>
       </div>
     );
   }
+function AdminAccount() {
+  const router = useRouter();
+  const { user, profile } = useSession();
+  return (
+    <div className="space-y-3">
+      <div className="text-sm">
+        <div className="font-medium">{profile?.full_name || "Admin"}</div>
+        <div className="truncate text-xs text-gray-500">{user?.email}</div>
+      </div>
+      <div className="flex gap-2 text-xs">
+        <Link href="/" className="rounded-full border px-3 py-1.5 hover:bg-gray-100">View site</Link>
+        <button
+          onClick={async () => {
+            await supabaseClient.auth.signOut();
+            router.push("/");
+            router.refresh();
+          }}
+          className="rounded-full border px-3 py-1.5 hover:bg-gray-100"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+}

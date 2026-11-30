@@ -1,74 +1,47 @@
 "use client";
-
 import { createContext, useContext, useEffect, useState } from "react";
-import { useAuth, useUser } from "@clerk/nextjs";
-import type { UserRole } from "@/lib/users";
+import type { User } from "@supabase/supabase-js";
+import { supabaseClient } from "@/lib/supabase";
 
-interface UserRoleContextType {
-  role: UserRole | null;
-  isAdmin: boolean;
-  isLoading: boolean;
-}
+export type UserRole = "user" | "admin";
+type Profile = { full_name: string | null; phone: string | null; role: UserRole };
 
-const UserRoleContext = createContext<UserRoleContextType>({
-  role: null,
-  isAdmin: false,
-  isLoading: true,
-});
+type Ctx = { user: User | null; profile: Profile | null; role: UserRole | null; isAdmin: boolean; isLoading: boolean };
 
+const SessionContext = createContext<Ctx>({ user: null, profile: null, role: null, isAdmin: false, isLoading: true });
+
+// Who is signed in, kept in sync with Supabase Auth across tabs and sign-in/out.
 export function UserRoleProvider({ children }: { children: React.ReactNode }) {
-  const { isLoaded, userId } = useAuth();
-  const { user } = useUser();
-  const [role, setRole] = useState<UserRole | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [isLoading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchUserRole = async () => {
-      if (!isLoaded || !userId) {
-        setIsLoading(false);
+    let alive = true;
+    const load = async (u: User | null) => {
+      if (!alive) return;
+      setUser(u);
+      if (!u) {
+        setProfile(null);
+        setLoading(false);
         return;
       }
-
-      try {
-        // First check if role is in clerk metadata
-        const metadata = user?.publicMetadata;
-        if (metadata && metadata.role) {
-          setRole(metadata.role as UserRole);
-          setIsLoading(false);
-          return;
-        }
-
-        // If not in metadata, fetch from Supabase
-        const response = await fetch(`/api/user-role?userId=${userId}`);
-        if (response.ok) {
-          const data = await response.json();
-          setRole(data.role || 'user');
-        } else {
-          // Default to user role if there's an error
-          setRole('user');
-        }
-      } catch (error) {
-        console.error("Error fetching user role:", error);
-        setRole('user');
-      } finally {
-        setIsLoading(false);
-      }
+      const { data } = await supabaseClient.from("users").select("full_name, phone, role").eq("id", u.id).maybeSingle();
+      if (!alive) return;
+      setProfile((data as Profile) ?? { full_name: (u.user_metadata?.full_name as string) ?? null, phone: null, role: "user" });
+      setLoading(false);
     };
+    supabaseClient.auth.getUser().then(({ data }) => load(data.user));
+    const { data: sub } = supabaseClient.auth.onAuthStateChange((_e, session) => load(session?.user ?? null));
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
-    fetchUserRole();
-  }, [isLoaded, userId, user]);
-
-  return (
-    <UserRoleContext.Provider
-      value={{
-        role,
-        isAdmin: role === 'admin',
-        isLoading,
-      }}
-    >
-      {children}
-    </UserRoleContext.Provider>
-  );
+  const role = profile?.role ?? null;
+  return <SessionContext.Provider value={{ user, profile, role, isAdmin: role === "admin", isLoading }}>{children}</SessionContext.Provider>;
 }
 
-export const useUserRole = () => useContext(UserRoleContext);
+export const useUserRole = () => useContext(SessionContext);
+export const useSession = useUserRole;

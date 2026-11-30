@@ -1,17 +1,14 @@
 // @ts-nocheck
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 // Server-side room writes that need the service-role key.
 // They run on the server, so the key never reaches the browser.
-// Same access rule as the dashboard layout: the user must be signed in.
+// Admins only, checked on the server.
 async function requireUser() {
-  const { userId } = await auth();
-  if (!userId) {
-    throw new Error("Not signed in");
-  }
+  await requireAdmin();
 }
 
 export async function adminInsertRoom(roomData) {
