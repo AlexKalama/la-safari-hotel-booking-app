@@ -13,6 +13,9 @@ function transport() {
     port,
     secure: EMAIL_SECURE ? EMAIL_SECURE === "true" : port === 465,
     auth: { user: EMAIL_USER, pass: EMAIL_PASSWORD },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000,
   });
 }
 

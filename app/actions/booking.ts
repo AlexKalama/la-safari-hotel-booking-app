@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { db } from "@/lib/firebase/admin";
 import { getProfile, getUser, requireAdmin } from "@/lib/session";
 import { HOLD_MINUTES, addDays, isISODate, nightsBetween, priceFor } from "@/lib/booking";
@@ -37,7 +38,10 @@ async function releaseNights(bookingId: string) {
   await batch.commit();
 }
 
+const mailOn = () => Boolean(process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASSWORD);
+
 async function mailFor(id: string) {
+  if (!mailOn()) return null;
   const d = await db().collection("bookings").doc(id).get();
   if (!d.exists) return null;
   const s = toStay(d.id, d.data()!);
@@ -77,16 +81,18 @@ export async function createBooking(input: {
   if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{4,64}$/.test(roomId)) return { error: "That room is no longer available." };
 
   const store = db();
-  const roomSnap = await store.collection("rooms").doc(roomId).get();
+  const [roomSnap, pkgSnap] = await Promise.all([
+    store.collection("rooms").doc(roomId).get(),
+    packageId ? store.collection("packages").doc(packageId).get() : Promise.resolve(null),
+  ]);
   if (!roomSnap.exists) return { error: "That room is no longer available." };
   const room = roomSnap.data()!;
   if (adults + children > Number(room.capacity)) return { error: `This room sleeps up to ${room.capacity}. Please choose a larger room or fewer guests.` };
 
   let pkg: FirebaseFirestore.DocumentData | null = null;
   if (packageId) {
-    const p = await store.collection("packages").doc(packageId).get();
-    if (!p.exists) return { error: "That package is no longer offered." };
-    pkg = p.data()!;
+    if (!pkgSnap?.exists) return { error: "That package is no longer offered." };
+    pkg = pkgSnap.data()!;
   }
 
   const { total } = priceFor(Number(room.price), Number(pkg?.price_addon ?? 0), nights);
@@ -96,7 +102,7 @@ export async function createBooking(input: {
 
   try {
     await store.runTransaction(async (tx) => {
-      const locks = await Promise.all(dates.map((n) => tx.get(store.collection("nights").doc(nightId(roomId, n)))));
+      const locks = await tx.getAll(...dates.map((n) => store.collection("nights").doc(nightId(roomId, n))));
       const now = Date.now();
       if (locks.some((l) => lockIsLive(l.data(), now))) throw new Error("TAKEN");
       dates.forEach((n) =>
@@ -197,7 +203,7 @@ export async function payBooking(
       if (b.status !== "pending") throw new Error("INACTIVE");
       if (new Date(b.hold_expires_at).getTime() < Date.now()) throw new Error("EXPIRED");
       const nights = nightsOf(b.check_in_date, b.check_out_date).map((n) => store.collection("nights").doc(nightId(b.room_id, n)));
-      const locks = await Promise.all(nights.map((r) => tx.get(r)));
+      const locks = await tx.getAll(...nights);
       if (locks.some((l) => l.data()?.booking_id !== ref.id)) throw new Error("EXPIRED");
       nights.forEach((r) => tx.update(r, { status: "confirmed", expires_at: null }));
       tx.update(ref, { payment_status: "paid", status: "confirmed", payment_method: payment.method, payment_id: paymentId, paid_at: nowIso(), updated_at: nowIso() });
@@ -215,8 +221,11 @@ export async function payBooking(
     return { error: "Payment didn't go through. You have not been charged; please try again." };
   }
 
-  const mail = await mailFor(bookingId);
-  if (mail) await sendBookingEmail("confirmed", mail, await siteUrl());
+  const url = await siteUrl();
+  after(async () => {
+    const mail = await mailFor(bookingId);
+    if (mail) await sendBookingEmail("confirmed", mail, url);
+  });
   revalidatePath("/reservations");
   revalidatePath(`/reservations/${bookingId}`);
   return { ok: true };
@@ -238,8 +247,11 @@ export async function cancelMyBooking(bookingId: string): Promise<Result> {
   await ref.update({ status: "cancelled", ...(b.payment_status === "paid" ? { payment_status: "refunded" } : {}), updated_at: nowIso() });
   await releaseNights(bookingId);
   if (b.payment_status === "paid") {
-    const mail = await mailFor(bookingId);
-    if (mail) await sendBookingEmail("cancelled", mail, await siteUrl());
+    const url = await siteUrl();
+    after(async () => {
+      const mail = await mailFor(bookingId);
+      if (mail) await sendBookingEmail("cancelled", mail, url);
+    });
   }
   revalidatePath("/reservations");
   revalidatePath(`/reservations/${bookingId}`);
@@ -261,8 +273,11 @@ export async function adminSetBookingStatus(bookingId: string, status: "cancelle
   if (status === "cancelled") {
     await releaseNights(bookingId);
     if (b.payment_status === "paid") {
-      const mail = await mailFor(bookingId);
-      if (mail) await sendBookingEmail("cancelled", mail, await siteUrl());
+      const url = await siteUrl();
+      after(async () => {
+        const mail = await mailFor(bookingId);
+        if (mail) await sendBookingEmail("cancelled", mail, url);
+      });
     }
   }
   revalidatePath("/admin/bookings");
