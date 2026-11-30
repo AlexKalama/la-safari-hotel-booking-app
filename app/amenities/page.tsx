@@ -12,50 +12,50 @@ const amenities = [
   {
     name: "Infinity Pool",
     description: "Immerse yourself in our breathtaking infinity pool overlooking the pristine beaches of the Indian Ocean. The perfect place to unwind and soak in the coastal beauty.",
-    image: "/images/amenities/infinity-pool.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1582719508461-905c673771fd?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1025&q=80",
+    image: "/images/pools.jpg",
+    imageFallback: "",
     icon: "🏊‍♂️"
   },
   {
     name: "Spa & Wellness",
     description: "Rejuvenate your body and mind in our world-class spa offering traditional and modern treatments inspired by African healing traditions.",
-    image: "/images/amenities/spa.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1600334129128-685c5582fd35?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80",
+    image: "/images/spa.jpg",
+    imageFallback: "",
     icon: "💆‍♀️"
   },
   {
     name: "Fine Dining",
     description: "Experience exquisite culinary journeys at our signature restaurants, offering a fusion of local flavors and international cuisine prepared by world-renowned chefs.",
-    image: "/images/amenities/restaurant.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80",
+    image: "/images/restaurant.jpg",
+    imageFallback: "",
     icon: "🍽️"
   },
   {
     name: "Private Beach",
     description: "Enjoy exclusive access to our pristine private beach with personalized service, luxury cabanas, and water sports facilities.",
-    image: "/images/amenities/beach.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1074&q=80",
+    image: "/images/beach-paradise.jpg",
+    imageFallback: "",
     icon: "🏖️"
   },
   // {
   //   name: "Event Spaces",
   //   description: "Host unforgettable gatherings in our sophisticated event venues with stunning views, state-of-the-art technology, and impeccable service.",
-  //   image: "/images/amenities/event-space.jpg",
-  //   imageFallback: "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1074&q=80",
+  //   image: "/images/event-spaces.jpg",
+  //   imageFallback: "",
   //   icon: "🎉"
   // },
   {
     name: "Fitness Center",
     description: "Maintain your fitness routine in our state-of-the-art gym featuring the latest equipment and personal training services available upon request.",
-    image: "/images/amenities/fitness.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80",
+    image: "/images/recreation.jpg",
+    imageFallback: "",
     icon: "💪"
   },
   {
     name: "Business Center",
     description: "Stay connected and productive in our fully-equipped business center with high-speed internet, meeting rooms, and secretarial services.",
-    image: "/images/amenities/business.jpg",
-    imageFallback: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1169&q=80",
+    image: "/images/hotel-lounge.jpg",
+    imageFallback: "",
     icon: "💼"
   },
 ];
@@ -90,7 +90,7 @@ export default function AmenitiesPage() {
       {/* Hero Section */}
       <div className="relative h-[60vh] overflow-hidden">
         <Image
-          src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+          src="/images/hotel-exterior.jpg"
           alt="Luxury Hotel Amenities"
           fill
           priority
@@ -162,7 +162,7 @@ export default function AmenitiesPage() {
                 >
                   <div className="relative h-64 overflow-hidden">
                     <Image
-                      src={amenity.imageFallback}
+                      src={amenity.image}
                       alt={amenity.name}
                       fill
                       className="object-cover transition-transform duration-700 hover:scale-110"
@@ -211,7 +211,7 @@ export default function AmenitiesPage() {
               className="relative h-[400px] rounded-xl overflow-hidden shadow-xl"
             >
               <Image
-                src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1074&q=80"
+                src="/images/event-spaces.jpg"
                 alt="Ballroom"
                 fill
                 className="object-cover"
@@ -234,7 +234,7 @@ export default function AmenitiesPage() {
                 className="relative h-[190px] rounded-xl overflow-hidden shadow-lg"
               >
                 <Image
-                  src="https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+                  src="/images/hotel-lounge.jpg"
                   alt="Conference Room"
                   fill
                   className="object-cover"
@@ -253,7 +253,7 @@ export default function AmenitiesPage() {
                 className="relative h-[190px] rounded-xl overflow-hidden shadow-lg"
               >
                 <Image
-                  src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+                  src="/images/beach-paradise.jpg"
                   alt="Beachfront Venue"
                   fill
                   className="object-cover"

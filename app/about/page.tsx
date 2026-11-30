@@ -27,7 +27,7 @@ const milestones = [
     year: "2020",
     title: "Sustainability Initiative",
     description: "Launched eco-friendly programs and sustainable practices.",
-    image: "/Images/rooms.jpg"
+    image: "/images/rooms.jpg"
   },
   {
     year: "2023",

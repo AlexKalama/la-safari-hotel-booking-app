@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Instrument_Serif, Inter_Tight } from "next/font/google";
 import { ClerkProvider } from '@clerk/nextjs';
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -8,10 +8,11 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { Toaster } from "@/components/ui/sonner";
 import { UserRoleProvider } from "@/context/user-role";
 
-const inter = Inter({ subsets: ["latin"] });
+const display = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-display", display: "swap" });
+const body = Inter_Tight({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "LA SAFARI HOTEL - Luxury Meets Adventure",
+  title: "La Safari Hotel · Mombasa, Kenya",
   description: "Welcome to LA SAFARI HOTEL! Experience luxury, comfort and adventure in Mombasa, Kenya.",
   icons: {
     icon: '/ls-logo.svg',
@@ -26,8 +27,8 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body className={inter.className}>
+      <html lang="en" suppressHydrationWarning>
+        <body className={`${display.variable} ${body.variable} font-sans`}>
           <ThemeProvider attribute="class" defaultTheme="light">
             <UserRoleProvider>
               <SiteHeader />
