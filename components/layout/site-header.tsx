@@ -16,7 +16,7 @@ const NAV = [
 ];
 
 // Pages that open on a full-screen photograph get the clear, floating header
-const IMMERSIVE = ["/", "/amenities", "/rooms"];
+const IMMERSIVE = ["/", "/amenities", "/rooms", "/about", "/contact", "/reservations"];
 
 function initials(name: string | null | undefined, email: string | undefined) {
   const src = (name || email || "?").trim();
@@ -27,7 +27,7 @@ function initials(name: string | null | undefined, email: string | undefined) {
 export function SiteHeader() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const immersive = IMMERSIVE.includes(pathname);
+  const immersive = IMMERSIVE.includes(pathname) || /^\/rooms\/[^/]+$/.test(pathname);
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);

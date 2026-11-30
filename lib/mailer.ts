@@ -19,6 +19,10 @@ function transport() {
   });
 }
 
+// Guest-typed text goes into HTML emails, so escape it first.
+export const esc = (v: unknown) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 type MailBooking = {
   id: string;
   guest_name: string;
@@ -51,13 +55,13 @@ export async function sendBookingEmail(kind: "confirmed" | "cancelled", b: MailB
         <div style="font-family:Georgia,serif;font-size:34px;line-height:1.1;margin-top:14px">${confirmed ? "Your stay is confirmed." : "Your booking was cancelled."}</div>
       </div>
       <div style="padding:28px 32px">
-        <p style="font-size:15px;color:#13202c;line-height:1.6">Karibu, ${b.guest_name}. ${
+        <p style="font-size:15px;color:#13202c;line-height:1.6">Karibu, ${esc(b.guest_name)}. ${
           confirmed ? "Thank you, your payment was received and your room is ready for you." : "This booking has been cancelled. If this was unexpected, just reply to this email."
         }</p>
         <table style="width:100%;border-collapse:collapse;margin-top:12px;border-top:1px solid #e6ddd0">
           ${row("Booking reference", ref)}
-          ${row("Room", b.room_name)}
-          ${b.package_name ? row("Package", b.package_name) : ""}
+          ${row("Room", esc(b.room_name))}
+          ${b.package_name ? row("Package", esc(b.package_name)) : ""}
           ${row("Check-in", formatStayDate(b.check_in_date))}
           ${row("Check-out", formatStayDate(b.check_out_date))}
           ${row("Guests", `${b.adults} adult${b.adults > 1 ? "s" : ""}${b.children ? `, ${b.children} child${b.children > 1 ? "ren" : ""}` : ""}`)}
@@ -80,6 +84,44 @@ export async function sendBookingEmail(kind: "confirmed" | "cancelled", b: MailB
     return { sent: true };
   } catch (e) {
     console.error("Email failed", e);
+    return { sent: false, reason: "send failed" };
+  }
+}
+
+export type ContactMessage = { name: string; email: string; phone: string; topic: string; message: string };
+
+// A guest's message from the contact page, sent to the hotel inbox with Reply-To set to the guest.
+export async function sendContactEmail(m: ContactMessage) {
+  const t = transport();
+  if (!t) return { sent: false, reason: "email not configured" };
+  const html = `
+  <div style="background:#f4ede2;padding:32px 12px;font-family:Helvetica,Arial,sans-serif">
+    <div style="max-width:560px;margin:0 auto;background:#fbf8f3;border-radius:18px;overflow:hidden">
+      <div style="background:#0a1a29;padding:28px 32px;color:#fbf8f3">
+        <div style="font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#d2b08c">Website message · ${esc(m.topic)}</div>
+        <div style="font-family:Georgia,serif;font-size:30px;line-height:1.1;margin-top:12px">From ${esc(m.name)}</div>
+      </div>
+      <div style="padding:28px 32px;color:#13202c">
+        <table style="width:100%;border-collapse:collapse;border-top:1px solid #e6ddd0">
+          ${row("Email", esc(m.email))}
+          ${row("Phone", esc(m.phone || "Not given"))}
+        </table>
+        <p style="margin-top:20px;font-size:15px;line-height:1.65;white-space:pre-wrap">${esc(m.message)}</p>
+        <p style="margin-top:24px;font-size:12px;color:#7a6a58">Reply to this email to answer the guest directly.</p>
+      </div>
+    </div>
+  </div>`;
+  try {
+    await t.sendMail({
+      from: process.env.EMAIL_FROM || `La Safari Hotel <${process.env.EMAIL_USER}>`,
+      to: process.env.CONTACT_INBOX || process.env.EMAIL_USER,
+      replyTo: m.email,
+      subject: `${m.topic} · ${m.name} · La Safari website`,
+      html,
+    });
+    return { sent: true };
+  } catch (e) {
+    console.error("Contact email failed", e);
     return { sent: false, reason: "send failed" };
   }
 }

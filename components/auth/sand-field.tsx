@@ -95,10 +95,16 @@ export function SandField({ className = "" }: { className?: string }) {
     };
     const onMove = (e: PointerEvent) => toLocal(e.clientX, e.clientY);
     const onLeave = () => (mouse.active = false);
+    let onScreen = true;
     const onVis = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !reduce) raf = requestAnimationFrame(draw);
+      if (!document.hidden && onScreen && !reduce) raf = requestAnimationFrame(draw);
     };
+    // stop drawing while the field is scrolled out of view
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      onVis();
+    });
 
     build();
     if (reduce) {
@@ -111,12 +117,14 @@ export function SandField({ className = "" }: { className?: string }) {
     }
     const ro = new ResizeObserver(build);
     ro.observe(canvas);
+    io.observe(canvas);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVis);

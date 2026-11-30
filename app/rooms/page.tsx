@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ArrowRight, Users, Search } from "lucide-react";
 import { ScrollFx } from "@/components/landing/scroll-fx";
 import { TiltCard } from "@/components/rooms/tilt-card";
+import { RoomIndex } from "@/components/rooms/room-index";
 import { getRooms, getBusy, isFree } from "@/lib/rooms";
 import { addDays, formatKES, formatStayDate, isISODate, nightsBetween, toISODate } from "@/lib/booking";
 
@@ -100,13 +101,31 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
+      {/* ───────────── Room names, drifting ───────────── */}
+      {rooms.length > 0 && (
+        <div aria-hidden className="overflow-hidden border-y border-sand-50/10 bg-navy-950 py-5 text-sand-50">
+          <div className="marquee">
+            {[0, 1].map((k) => (
+              <span key={k} className="flex shrink-0 items-center whitespace-nowrap font-serif text-[clamp(1.8rem,3.2vw,3rem)] leading-none">
+                {rooms.map((r, i) => (
+                  <span key={r.id} className="flex items-center">
+                    <span className={i % 2 ? "italic text-yellow-300" : ""}>{r.name}</span>
+                    <span className="mx-8 text-[10px] text-yellow-600">◆</span>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ───────────── Results ───────────── */}
       <section className="paper relative text-navy-900">
         <div className="mx-auto max-w-[96rem] px-5 py-20 sm:px-8 md:py-28">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-6 border-b border-navy-900/15 pb-8">
+          <div className="mb-16 flex flex-wrap items-end justify-between gap-6 border-b border-navy-900/15 pb-8 md:mb-24">
             <div data-reveal>
-              <p className={`${label} text-yellow-700`}>{searching ? "(Your stay)" : "(The collection)"}</p>
-              <h2 className="mt-4 font-serif text-[clamp(2.6rem,5.5vw,5.4rem)] leading-[0.92] tracking-[-0.03em]">
+              <p className={`${label} text-yellow-700`}>{searching ? "(01) — Your stay" : "(01) — The collection"}</p>
+              <h2 className="mt-4 font-serif text-[clamp(2.8rem,6.5vw,6.5rem)] leading-[0.9] tracking-[-0.035em]">
                 {searching ? (
                   <>
                     {available} {available === 1 ? "room" : "rooms"} <em className="text-yellow-600">free</em> for your dates.
@@ -118,7 +137,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
                 )}
               </h2>
             </div>
-            {searching && (
+            {searching ? (
               <div className="text-right" data-reveal style={d(0.1)}>
                 <p className="font-serif text-2xl">
                   {formatStayDate(checkIn!, { day: "numeric", month: "short" })} → {formatStayDate(checkOut!, { day: "numeric", month: "short", year: "numeric" })}
@@ -130,6 +149,10 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
                   </Link>
                 </p>
               </div>
+            ) : (
+              <p className="max-w-xs text-[14px] leading-relaxed text-navy-700/75" data-reveal style={d(0.1)}>
+                Pick your dates above to see what is free, or open any room to check its calendar.
+              </p>
             )}
           </div>
 
@@ -139,88 +162,149 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
               <p className="mt-3 text-navy-700/70">Please check back shortly, or contact us to book directly.</p>
             </div>
           ) : (
-            <div className="grid gap-8 lg:grid-cols-2">
+            <div className="space-y-24 md:space-y-36">
               {list.map((r, i) => {
-                const feature = i === 0;
+                const flip = i % 2 === 1;
+                const off = searching && !r.ok;
                 return (
-                  <div key={r.id} data-reveal style={d((i % 2) * 0.08)} className={feature ? "lg:col-span-2" : ""}>
-                    <TiltCard strength={feature ? 3 : 5} className="rounded-[28px]">
-                      <article
-                        className={`overflow-hidden rounded-[28px] bg-navy-900 text-sand-50 shadow-[0_40px_80px_-40px_rgba(10,26,41,0.6)] ${feature ? "lg:grid lg:grid-cols-[1.35fr_1fr]" : ""} ${
-                          searching && !r.ok ? "opacity-60 saturate-50" : ""
-                        }`}
-                      >
-                        <Link href={q(r)} className={`relative block overflow-hidden ${feature ? "aspect-[4/3] lg:aspect-auto lg:min-h-[520px]" : "aspect-[4/3]"}`}>
-                          <Image
-                            src={r.image_url!}
-                            alt={r.name}
-                            fill
-                            sizes={feature ? "(min-width:1024px) 60vw, 100vw" : "(min-width:1024px) 48vw, 100vw"}
-                            quality={72}
-                            className="object-cover transition-transform duration-[1400ms] ease-out group-hover/tilt:scale-[1.06]"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-navy-950/70 via-transparent to-navy-950/20" />
-                          <span className="absolute left-5 top-5 font-serif text-[clamp(3.5rem,7vw,6rem)] italic leading-none text-sand-50/90 [text-shadow:0_4px_30px_rgba(0,0,0,0.35)]">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                          {searching && (
-                            <span
-                              className={`absolute right-5 top-5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] backdrop-blur ${
-                                r.ok ? "bg-emerald-500/85 text-white" : "bg-navy-950/75 text-sand-100"
-                              }`}
-                            >
-                              {r.ok ? "Available" : !r.fits ? `Sleeps ${r.capacity}` : "Booked"}
-                            </span>
-                          )}
-                        </Link>
-
-                        <div className={`flex flex-col justify-between gap-8 p-7 sm:p-9 ${feature ? "lg:p-12" : ""}`}>
-                          <div>
-                            <div className={`flex items-center gap-3 text-yellow-300 ${label}`}>
-                              <Users size={13} /> Up to {r.capacity} guests
-                            </div>
-                            <h3 className={`mt-4 font-serif leading-[0.92] tracking-[-0.02em] ${feature ? "text-[clamp(2.8rem,4.6vw,4.6rem)]" : "text-[clamp(2.4rem,3.4vw,3.4rem)]"}`}>{r.name}</h3>
-                            {r.description && <p className="mt-4 max-w-md text-[15px] leading-relaxed text-sand-100/70">{r.description}</p>}
-                            <ul className="mt-6 flex flex-wrap gap-2">
-                              {r.amenities.slice(0, feature ? 6 : 4).map((a) => (
-                                <li key={a} className="rounded-full border border-sand-50/15 px-3 py-1.5 text-[12px] text-sand-100/80">
-                                  {a}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="flex flex-wrap items-end justify-between gap-5 border-t border-sand-50/10 pt-6">
-                            <div>
-                              <p className="font-serif text-[clamp(2.2rem,3.2vw,3rem)] leading-none">
-                                {formatKES(r.price)}
-                                <span className="ml-2 font-sans text-[12px] text-sand-100/55">/ night</span>
-                              </p>
-                              {searching && r.ok && (
-                                <p className={`${label} mt-2 text-yellow-300`}>
-                                  {formatKES(r.price * nights)} for {nights} night{nights > 1 ? "s" : ""}
-                                </p>
-                              )}
-                            </div>
-                            <Link
-                              href={q(r)}
-                              aria-disabled={searching && !r.ok}
-                              className="group/btn inline-flex items-center gap-3 rounded-full bg-sand-50 py-3 pl-5 pr-2.5 text-sm font-semibold text-navy-900 transition hover:bg-yellow-300"
-                            >
-                              {searching && !r.ok ? "Other dates" : "Reserve"}
-                              <span className="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-sand-50 transition-transform duration-500 group-hover/btn:rotate-[-45deg]">
-                                <ArrowRight size={15} />
+                  <article key={r.id} className={`grid items-center gap-8 lg:grid-cols-12 lg:gap-14 ${off ? "opacity-55 saturate-50" : ""}`}>
+                    <div className={`lg:col-span-7 ${flip ? "lg:order-2" : ""}`} data-reveal="mask">
+                      <div>
+                        <TiltCard strength={3} className="rounded-sm">
+                          <Link href={q(r)} className="relative block aspect-[4/3] overflow-hidden rounded-sm bg-navy-900 lg:aspect-[5/4]">
+                            <Image
+                              src={r.image_url!}
+                              alt={r.name}
+                              fill
+                              sizes="(min-width:1024px) 58vw, 100vw"
+                              quality={72}
+                              className="object-cover transition-transform duration-[1600ms] ease-out group-hover/tilt:scale-[1.06]"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-navy-950/55 via-transparent to-transparent" />
+                            {searching && (
+                              <span
+                                className={`absolute right-5 top-5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] backdrop-blur ${
+                                  r.ok ? "bg-emerald-500/85 text-white" : "bg-navy-950/75 text-sand-100"
+                                }`}
+                              >
+                                {r.ok ? "Available" : !r.fits ? `Sleeps ${r.capacity}` : "Booked"}
                               </span>
-                            </Link>
-                          </div>
+                            )}
+                            <span className={`absolute bottom-5 left-5 ${label} text-sand-50/85`}>
+                              {r.amenities.length ? r.amenities.slice(0, 2).join(" · ") : "La Safari · Mombasa"}
+                            </span>
+                          </Link>
+                        </TiltCard>
+                      </div>
+                    </div>
+
+                    <div className={`relative lg:col-span-5 ${flip ? "lg:order-1" : ""}`}>
+                      <span
+                        aria-hidden
+                        className={`pointer-events-none absolute -top-[0.55em] select-none font-serif text-[clamp(7rem,14vw,13rem)] italic leading-none text-yellow-600/15 ${flip ? "right-0" : "-left-2"}`}
+                      >
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      <div className="relative" data-reveal style={d(0.12)}>
+                        <div className={`flex items-center gap-3 text-yellow-700 ${label}`}>
+                          <Users size={13} /> Up to {r.capacity} guests
                         </div>
-                      </article>
-                    </TiltCard>
-                  </div>
+                        <h3 className="mt-4 font-serif text-[clamp(3rem,5.4vw,5.6rem)] leading-[0.88] tracking-[-0.035em]">{r.name}</h3>
+                        {r.description && <p className="mt-5 max-w-md text-[16px] leading-relaxed text-navy-700/80">{r.description}</p>}
+                        <ul className="mt-6 flex flex-wrap gap-2">
+                          {r.amenities.slice(0, 5).map((a) => (
+                            <li key={a} className="rounded-full border border-navy-900/15 bg-white/40 px-3 py-1.5 text-[12px] text-navy-700">
+                              {a}
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="mt-8 flex flex-wrap items-end justify-between gap-5 border-t border-navy-900/15 pt-6">
+                          <div>
+                            <p className="font-serif text-[clamp(2.2rem,3vw,2.8rem)] leading-none">
+                              {formatKES(r.price)}
+                              <span className="ml-2 font-sans text-[12px] text-navy-700/60">/ night</span>
+                            </p>
+                            {searching && r.ok && (
+                              <p className={`${label} mt-2 text-yellow-700`}>
+                                {formatKES(r.price * nights)} for {nights} night{nights > 1 ? "s" : ""}
+                              </p>
+                            )}
+                          </div>
+                          <Link
+                            href={q(r)}
+                            className="group/btn inline-flex items-center gap-3 rounded-full bg-navy-900 py-3.5 pl-6 pr-2.5 text-sm font-semibold text-sand-50 transition hover:bg-yellow-700"
+                          >
+                            {off ? "Try other dates" : "View & reserve"}
+                            <span className="grid h-8 w-8 place-items-center rounded-full bg-yellow-500 text-navy-950 transition-transform duration-500 group-hover/btn:rotate-[-45deg]">
+                              <ArrowRight size={15} />
+                            </span>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
                 );
               })}
             </div>
           )}
+        </div>
+        <div className="carved opacity-70" />
+      </section>
+
+      {/* ───────────── At a glance ───────────── */}
+      {rooms.length > 1 && (
+        <section className="relative bg-navy-950 text-sand-50">
+          <div className="grain pointer-events-none absolute inset-0 overflow-hidden opacity-40" aria-hidden />
+          <div className="relative mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-32">
+            <div className="mb-14 flex flex-wrap items-end justify-between gap-8">
+              <h2 className="font-serif text-[clamp(3.2rem,8vw,8.5rem)] leading-[0.86] tracking-[-0.045em]" data-reveal>
+                At a <em className="text-yellow-300">glance.</em>
+              </h2>
+              <p className={`${label} max-w-[15rem] text-sand-100/60`} data-reveal style={d(0.1)}>
+                (02) — Every room, lowest rate first
+              </p>
+            </div>
+            <RoomIndex
+              items={list.map((r) => ({
+                id: r.id,
+                name: r.name,
+                image: r.image_url!,
+                capacity: r.capacity,
+                price: `${formatKES(r.price)} / night`,
+                href: q(r),
+                tag: r.amenities[0] ?? "Room",
+              }))}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* ───────────── With every room ───────────── */}
+      <section className="relative overflow-hidden bg-yellow-600 text-sand-50">
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden opacity-70" aria-hidden />
+        <div className="relative mx-auto grid max-w-[96rem] gap-12 px-5 py-24 sm:px-8 md:py-32 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <p className={`${label} text-navy-950/70`} data-reveal>
+              (03) — With every room
+            </p>
+            <h2 className="mt-6 font-serif text-[clamp(3rem,7vw,7rem)] leading-[0.86] tracking-[-0.045em]" data-reveal style={d(0.06)}>
+              Book with <em className="text-navy-950">ease.</em>
+            </h2>
+          </div>
+          <div className="grid gap-px overflow-hidden rounded-sm bg-sand-50/20 sm:grid-cols-2 lg:col-span-7">
+            {[
+              ["30 min", "Your room is held while you pay"],
+              ["48 h", "Free cancellation before check-in"],
+              ["M-Pesa", "Or card, confirmed in seconds"],
+              ["24/7", "Concierge for anything you need"],
+            ].map(([n, t], i) => (
+              <div key={t} className="bg-yellow-600 p-7 sm:p-9" data-reveal style={d(i * 0.06)}>
+                <p className={`font-serif text-[clamp(2.8rem,4.4vw,4.4rem)] leading-none tracking-[-0.03em] ${i % 2 ? "italic text-navy-950" : ""}`}>{n}</p>
+                <p className="mt-3 text-[14px] text-sand-50/85">{t}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>

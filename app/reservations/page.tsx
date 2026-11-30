@@ -41,8 +41,8 @@ function Ticket({ s }: { s: Stay }) {
         </div>
         {/* perforated stub */}
         <div className="relative flex items-center justify-between gap-4 border-t border-dashed border-navy-900/20 p-6 sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:px-8">
-          <span className="absolute -top-3 left-[-12px] hidden h-6 w-6 rounded-full bg-sand-100 sm:-left-3 sm:top-[-12px] sm:block" />
-          <span className="absolute -bottom-3 left-[-12px] hidden h-6 w-6 rounded-full bg-sand-100 sm:-left-3 sm:bottom-[-12px] sm:block" />
+          <span className="absolute -top-3 left-[-12px] hidden h-6 w-6 rounded-full bg-[#fbf8f3] sm:-left-3 sm:top-[-12px] sm:block" />
+          <span className="absolute -bottom-3 left-[-12px] hidden h-6 w-6 rounded-full bg-[#fbf8f3] sm:-left-3 sm:bottom-[-12px] sm:block" />
           <p className="font-serif text-3xl">{formatKES(s.total_price)}</p>
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-navy-900">
             {s.status === "pending" ? "Pay now" : "View"} <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
@@ -61,24 +61,57 @@ export default async function MyStaysPage() {
   const past = stays.filter((s) => !due.includes(s) && !upcoming.includes(s)).reverse();
   const first = (me?.full_name || "").split(" ")[0];
 
-  return (
-    <div className="paper min-h-[70svh] text-navy-900">
-      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 md:py-24">
-        <p className={`${label} text-yellow-700`}>(My stays)</p>
-        <h1 className="mt-4 font-serif text-[clamp(3.2rem,8vw,7.5rem)] leading-[0.86] tracking-[-0.04em]">
-          {first ? (
-            <>
-              Karibu, <em className="text-yellow-600">{first}.</em>
-            </>
-          ) : (
-            <>
-              Your <em className="text-yellow-600">stays.</em>
-            </>
-          )}
-        </h1>
+  const next = upcoming.slice().sort((a, b) => a.check_in_date.localeCompare(b.check_in_date))[0];
+  const daysToGo = next ? Math.max(0, Math.round((Date.parse(next.check_in_date) - Date.parse(today)) / 86400000)) : null;
+  const nights = upcoming.reduce((n, s) => n + (s.nights || 0), 0);
 
+  return (
+    <div className="bg-sand-100 text-navy-900">
+      <section className="relative isolate overflow-hidden bg-navy-950 text-sand-50">
+        <div className="absolute inset-0 -z-10">
+          <Image src={next?.rooms?.image_url || "/images/rooms.jpg"} alt="" fill priority sizes="100vw" quality={65} className="animate-kenburns object-cover opacity-45" />
+          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/70 via-navy-950/50 to-navy-950" />
+        </div>
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden" aria-hidden />
+        <div className="relative mx-auto max-w-6xl px-5 pb-14 pt-32 sm:px-8 md:pb-20 md:pt-40">
+          <p className={`fade-in ${label} text-yellow-300`} style={{ ["--d" as string]: "0.2s" }}>
+            (My stays)
+          </p>
+          <h1 className="mt-4 font-serif text-[clamp(3.6rem,10vw,9rem)] leading-[0.84] tracking-[-0.045em]">
+            <span className="block overflow-hidden pb-[0.08em]">
+              <span className="rise block" style={{ ["--d" as string]: "0.1s" }}>
+                {first ? (
+                  <>
+                    Karibu, <em className="text-yellow-300">{first}.</em>
+                  </>
+                ) : (
+                  <>
+                    Your <em className="text-yellow-300">stays.</em>
+                  </>
+                )}
+              </span>
+            </span>
+          </h1>
+          <dl className="fade-in mt-12 grid max-w-3xl grid-cols-3 gap-px overflow-hidden rounded-sm border border-sand-50/10 bg-sand-50/10" style={{ ["--d" as string]: "0.45s" }}>
+            {[
+              ["Next stay", daysToGo === null ? "—" : daysToGo === 0 ? "Today" : `${daysToGo}`, daysToGo ? (daysToGo === 1 ? "day to go" : "days to go") : next ? "check in" : "nothing booked yet"],
+              ["Upcoming", String(upcoming.length), upcoming.length === 1 ? "stay" : "stays"],
+              ["Nights ahead", String(nights), "by the ocean"],
+            ].map(([k, v, n], i) => (
+              <div key={k} className="bg-navy-950/70 p-5 backdrop-blur sm:p-7">
+                <dt className={`${label} text-sand-100/50`}>{k}</dt>
+                <dd className={`mt-2 font-serif text-[clamp(2.2rem,4.5vw,3.8rem)] leading-none ${i === 0 ? "italic text-yellow-300" : ""}`}>{v}</dd>
+                <dd className="mt-1 text-[12px] text-sand-100/55">{n}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <div className="paper">
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 md:py-20">
         {stays.length === 0 ? (
-          <div className="mt-14 rounded-[28px] border border-dashed border-navy-900/20 p-12 text-center">
+          <div className="rounded-[28px] border border-dashed border-navy-900/20 p-12 text-center">
             <p className="font-serif text-4xl">No stays yet.</p>
             <p className="mt-3 text-navy-700/70">Pick a room and your dates. It takes about a minute.</p>
             <Link href="/rooms" className="mt-7 inline-flex items-center gap-2 rounded-full bg-navy-900 px-6 py-3 font-semibold text-sand-50 hover:bg-navy-700">
@@ -86,7 +119,7 @@ export default async function MyStaysPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-14 space-y-14">
+          <div className="space-y-14">
             {[
               ["Awaiting payment", due],
               ["Upcoming", upcoming],
@@ -105,6 +138,7 @@ export default async function MyStaysPage() {
             )}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

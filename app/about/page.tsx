@@ -1,322 +1,283 @@
-"use client";
-
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { useInView } from "react-intersection-observer";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ScrollFx } from "@/components/landing/scroll-fx";
+import { Timeline, type Milestone } from "@/components/about/timeline";
 
-const milestones = [
+export const metadata: Metadata = { title: "Our story · La Safari Hotel" };
+
+const d = (s: number) => ({ ["--d" as string]: `${s}s` }) as React.CSSProperties;
+const label = "text-[10px] font-semibold uppercase tracking-[0.38em]";
+
+const MILESTONES: Milestone[] = [
   {
     year: "2010",
-    title: "Our Beginning",
-    description: "La Safari Hotel opened its doors, bringing luxury hospitality to Mombasa's coastline.",
-    image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+    title: "A white house by the sea",
+    text: "La Safari opened its doors on the Mombasa coast with a simple idea: warm Swahili welcome, unhurried days and the ocean always in view.",
+    image: "/images/hotel-exterior.jpg",
   },
   {
     year: "2015",
-    title: "Major Expansion",
-    description: "Added new wings and modern amenities to enhance guest experience.",
-    image: "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+    title: "Room to breathe",
+    text: "New wings, the infinity pool and the spa. More space for guests to spread out, and more corners made for slowing down.",
+    image: "/images/pools.jpg",
   },
   {
     year: "2018",
-    title: "Award Recognition",
-    description: "Received multiple awards for excellence in hospitality and service.",
-    image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1170&q=80"
+    title: "Recognised for service",
+    text: "Awards for excellence in hospitality, earned by a team that remembers your name, your coffee and how you like your room.",
+    image: "/images/hotel-lounge.jpg",
   },
   {
     year: "2020",
-    title: "Sustainability Initiative",
-    description: "Launched eco-friendly programs and sustainable practices.",
-    image: "/images/rooms.jpg"
+    title: "Lighter on the coast",
+    text: "Sustainability programmes across the hotel: less plastic, local produce first and careful use of water on a coast we love.",
+    image: "/images/beach-paradise.jpg",
   },
   {
     year: "2023",
-    title: "Digital Transformation",
-    description: "Implemented state-of-the-art booking and management systems.",
-    image: "https://images.unsplash.com/photo-1564501049412-61c2a3083791?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1332&q=80"
-  }
+    title: "Booking, made simple",
+    text: "A new way to reserve: pick your room, pay by M-Pesa or card and get your confirmation in seconds.",
+    image: "/images/rooms.jpg",
+  },
 ];
 
-const executives = [
-  {
-    name: "Alex Kalama",
-    title: "Chief Executive Officer",
-    description: "With over 15 years of experience in luxury hospitality, Alex leads La Safari Hotel with a vision for innovation and excellence.",
-    image: "https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=687&q=80"
-  },
-  {
-    name: "Linah Mamito",
-    title: "Chief Operations Officer",
-    description: "Linah brings her expertise in operational excellence and guest satisfaction to ensure the highest standards of service.",
-    image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=688&q=80"
-  },
-  {
-    name: "David Mwangi",
-    title: "Chief Financial Officer",
-    description: "A seasoned financial expert ensuring sustainable growth and strategic investments for the hotel's future.",
-    image: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=687&q=80"
-  },
-  {
-    name: "Sarah Omondi",
-    title: "Director of Guest Experience",
-    description: "Dedicated to creating unforgettable moments and ensuring every guest feels special during their stay.",
-    image: "https://images.unsplash.com/photo-1580894894513-541e068a3e2b?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=687&q=80"
-  }
+const VALUES = [
+  ["Excellence", "Service that is noticed for being thoughtful, not loud. The details are the whole point."],
+  ["Sustainability", "Local suppliers, careful water use and a lighter footprint on the coast that hosts us."],
+  ["Community", "Our team, our neighbours and our guests. We grow when Mombasa grows with us."],
 ];
 
-const values = [
-  {
-    title: "Excellence",
-    description: "We are committed to delivering exceptional service and experiences that exceed our guests' expectations.",
-    icon: "⭐"
-  },
-  {
-    title: "Sustainability",
-    description: "We prioritize environmental responsibility and sustainable practices in all aspects of our operations.",
-    icon: "🌱"
-  },
-  {
-    title: "Community",
-    description: "We believe in supporting and enriching our local community through meaningful partnerships and engagement.",
-    icon: "🤝"
-  }
+const PEOPLE = [
+  ["Alex Kalama", "Chief Executive Officer", "Fifteen years in luxury hospitality, leading La Safari with a vision for innovation and warmth."],
+  ["Linah Mamito", "Chief Operations Officer", "Runs the house day to day, so every room, meal and transfer meets the same high standard."],
+  ["David Mwangi", "Chief Financial Officer", "Keeps the hotel growing steadily, with investments that serve guests for years to come."],
+  ["Sarah Omondi", "Director of Guest Experience", "Turns ordinary stays into moments you remember, from the first welcome to the last goodbye."],
 ];
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.2
-    }
-  }
-};
-
-const itemVariants = {
-  hidden: { y: 50, opacity: 0 },
-  visible: {
-    y: 0,
-    opacity: 1,
-    transition: {
-      type: "spring",
-      stiffness: 80,
-      damping: 15
-    }
-  }
-};
+const initials = (n: string) =>
+  n
+    .split(" ")
+    .map((p) => p[0])
+    .join("");
 
 export default function AboutPage() {
   return (
-    <div className="bg-white min-h-screen">
-      {/* Hero Section */}
-      <div className="relative h-[60vh] overflow-hidden">
-        <Image
-          src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1760&q=80"
-          alt="La Safari Hotel"
-          fill
-          priority
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-black bg-opacity-40" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-white p-4">
-          <motion.h1
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="text-5xl md:text-6xl font-extrabold mb-4 tracking-tight"
-          >
-            <span className="inline-block bg-gradient-to-r from-yellow-400 to-yellow-700 bg-clip-text text-transparent">
-              Our Story
+    <div className="bg-navy-950">
+      <ScrollFx />
+
+      {/* ───────────── Hero ───────────── */}
+      <section data-hero className="relative isolate h-[100svh] min-h-[640px] overflow-hidden text-sand-50">
+        <div className="curtain curtain-top" aria-hidden />
+        <div className="curtain curtain-bottom" aria-hidden />
+        <div className="absolute inset-0 -z-10 will-change-transform" style={{ transform: "translate3d(0, calc(var(--sy, 0) * 0.35px), 0)" }}>
+          <Image src="/images/villa-pool.jpg" alt="The villa pool at La Safari" fill priority sizes="100vw" quality={72} className="animate-kenburns object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-b from-navy-950/80 via-navy-950/20 to-navy-950" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-yellow-950/50 via-transparent to-transparent mix-blend-multiply" />
+        </div>
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden" aria-hidden />
+
+        <div className="relative mx-auto flex h-full max-w-[96rem] flex-col justify-between px-5 pb-8 pt-28 sm:px-8 sm:pt-32" style={{ opacity: "calc(1 - var(--sy, 0) / 650)" }}>
+          <div className={`fade-in flex flex-wrap items-center gap-x-6 gap-y-2 text-sand-100/80 ${label}`} style={d(1.4)}>
+            <span>N° 04</span>
+            <span className="h-px w-10 bg-yellow-300/70" />
+            <span>Our story</span>
+            <span className="hidden text-sand-100/50 sm:inline">Est. 2010 · Mombasa</span>
+          </div>
+
+          <h1 className="font-serif text-[23vw] leading-[0.8] tracking-[-0.045em] sm:text-[clamp(4.6rem,15vw,16rem)]">
+            <span className="block overflow-hidden pb-[0.06em]">
+              <span className="rise block" style={d(1.0)}>
+                Fifteen
+              </span>
             </span>
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="max-w-2xl text-xl text-gray-200"
-          >
-            Experience the perfect blend of luxury and coastal charm at La Safari Hotel
-          </motion.p>
-        </div>
-      </div>
+            <span className="block overflow-hidden pb-[0.08em] sm:pl-[1.1em]">
+              <span className="rise block italic text-yellow-300" style={d(1.12)}>
+                years of
+              </span>
+            </span>
+            <span className="block overflow-hidden pb-[0.1em]">
+              <span className="rise outline-sand block" style={d(1.24)}>
+                karibu.
+              </span>
+            </span>
+          </h1>
 
-      {/* Mission & Vision */}
-      <div className="container mx-auto px-4 py-16 max-w-4xl text-center">
-        <div className="mb-12">
-          <h2 className="text-3xl font-bold mb-4 text-yellow-800">Our Purpose</h2>
-          <p className="text-gray-600 mb-8">
-            At La Safari Hotel, we're driven by a commitment to excellence and a passion for creating unforgettable experiences.
+          <div className="fade-in flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between" style={d(1.7)}>
+            <p className="max-w-sm text-[13px] leading-relaxed text-sand-100/80">
+              <em className="font-serif text-base not-italic text-yellow-300">Karibu</em> is Swahili for “welcome”. We have been saying it on this coast since 2010, and we still mean it every time.
+            </p>
+            <div className={`hidden items-center gap-4 text-sand-100/70 sm:flex ${label}`}>
+              Scroll
+              <span className="relative block h-14 w-px overflow-hidden bg-sand-50/20">
+                <span className="animate-scrollcue absolute inset-0 bg-yellow-300" />
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Manifesto ───────────── */}
+      <section className="paper text-navy-900">
+        <div className="mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-36">
+          <p className={`${label} text-yellow-700`} data-reveal>
+            (01) — Our purpose
           </p>
-          <div className="grid md:grid-cols-2 gap-8">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6 }}
-              viewport={{ once: true }}
-              className="bg-white p-8 rounded-xl shadow-lg border border-gray-100"
-            >
-              <h3 className="text-2xl font-bold mb-4 text-yellow-700">Our Mission</h3>
-              <p className="text-gray-600 leading-relaxed">
-                To provide exceptional hospitality experiences that celebrate the rich
-                coastal culture of Mombasa while ensuring sustainable practices and
-                community engagement.
+          <p className="mt-8 max-w-6xl font-serif text-[clamp(2.1rem,4.6vw,4.6rem)] leading-[1.04] tracking-[-0.025em]" data-reveal style={d(0.08)}>
+            We built La Safari for the slow kind of holiday: <em className="text-yellow-600">salt on your skin,</em> nowhere to be, and people who look after you
+            <span className="outline-navy"> without being asked.</span>
+          </p>
+
+          <div className="mt-20 grid gap-px overflow-hidden rounded-sm border border-navy-900/15 bg-navy-900/15 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["2010", "Opened on the coast"],
+              ["15", "Years of welcome"],
+              ["300", "Guests in the ballroom"],
+              ["24/7", "Concierge, always on"],
+            ].map(([n, t], i) => (
+              <div key={t} className="bg-sand-50 p-8 sm:p-10" data-reveal style={d(i * 0.07)}>
+                <p className={`font-serif text-[clamp(3.8rem,6vw,6rem)] leading-none tracking-[-0.04em] ${i % 2 ? "italic text-yellow-600" : ""}`}>{n}</p>
+                <p className={`${label} mt-4 text-navy-700/70`}>{t}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-20 grid items-center gap-10 lg:grid-cols-12">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-sm lg:col-span-5" data-reveal="mask">
+              <div className="absolute inset-0">
+                <Image src="/images/hotel-lounge.jpg" alt="The lounge at La Safari" fill sizes="(min-width:1024px) 40vw, 100vw" quality={70} className="object-cover" />
+              </div>
+            </div>
+            <div className="lg:col-span-6 lg:col-start-7">
+              <p className={`${label} text-yellow-700`} data-reveal>
+                Our mission
               </p>
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6 }}
-              viewport={{ once: true }}
-              className="bg-white p-8 rounded-xl shadow-lg border border-gray-100"
-            >
-              <h3 className="text-2xl font-bold mb-4 text-yellow-700">Our Vision</h3>
-              <p className="text-gray-600 leading-relaxed">
-                To be the leading luxury hotel destination on the Kenyan coast,
-                recognized for our commitment to excellence, innovation in hospitality,
-                and dedication to environmental stewardship.
+              <p className="mt-5 font-serif text-[clamp(1.8rem,2.6vw,2.6rem)] leading-[1.15]" data-reveal style={d(0.06)}>
+                To give every guest exceptional hospitality that celebrates the rich coastal culture of Mombasa, with modern comfort and real care.
               </p>
-            </motion.div>
+              <p className={`${label} mt-12 text-yellow-700`} data-reveal>
+                Our vision
+              </p>
+              <p className="mt-5 text-[16px] leading-relaxed text-navy-700/80" data-reveal style={d(0.06)}>
+                To be the most loved hotel on the Swahili coast, known for warm service, a light footprint and the kind of days you keep thinking about long after you have gone home.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+        <div className="carved opacity-70" />
+      </section>
 
-      {/* Timeline */}
-      <div className="bg-gray-50 py-16">
-        <div className="container mx-auto px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl font-bold mb-4 text-yellow-800">Our Journey</h2>
-            <p className="text-gray-600 max-w-3xl mx-auto">
-              From our humble beginnings to becoming a leading luxury destination, every milestone shapes our commitment to excellence.
+      {/* ───────────── Timeline ───────────── */}
+      <section className="relative bg-navy-950 text-sand-50">
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden opacity-40" aria-hidden />
+        <div className="relative mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-32">
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <h2 className="font-serif text-[clamp(3.4rem,9vw,9.5rem)] leading-[0.84] tracking-[-0.045em]" data-reveal>
+              The <em className="text-yellow-300">journey.</em>
+            </h2>
+            <p className={`${label} max-w-[16rem] text-sand-100/60`} data-reveal style={d(0.1)}>
+              (02) — Five chapters, 2010 to today
             </p>
-          </motion.div>
+          </div>
+          <div className="mt-16 lg:mt-0">
+            <Timeline items={MILESTONES} />
+          </div>
+        </div>
+      </section>
 
-          <div className="max-w-4xl mx-auto relative">
-            {/* Timeline Line */}
-            <div className="absolute left-1/2 transform -translate-x-1/2 h-full w-1 bg-yellow-200" />
+      {/* ───────────── Values ───────────── */}
+      <section className="bg-sand-100 text-navy-900">
+        <div className="mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-32">
+          <p className={`${label} text-yellow-700`} data-reveal>
+            (03) — What we stand for
+          </p>
+          <ol className="mt-10 border-t border-navy-900/15">
+            {VALUES.map(([t, s], i) => (
+              <li key={t} data-reveal style={d(i * 0.06)} className="group grid items-baseline gap-4 border-b border-navy-900/15 py-8 md:grid-cols-[6rem_1fr_minmax(0,26rem)] md:py-10">
+                <span className={`${label} tabular-nums text-navy-400`}>{String(i + 1).padStart(2, "0")}</span>
+                <span className="font-serif text-[clamp(3rem,8vw,8rem)] leading-[0.9] tracking-[-0.04em] transition-all duration-500 group-hover:translate-x-3 group-hover:italic group-hover:text-yellow-700">
+                  {t}
+                </span>
+                <span className="text-[15px] leading-relaxed text-navy-700/80">{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-            {milestones.map((milestone, index) => (
-              <motion.div
-                key={milestone.year}
-                initial={{ opacity: 0, x: index % 2 === 0 ? -50 : 50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6, delay: index * 0.2 }}
-                viewport={{ once: true }}
-                className={`flex items-center justify-between mb-8 ${
-                  index % 2 === 0 ? "flex-row" : "flex-row-reverse"
-                }`}
+      {/* ───────────── People ───────────── */}
+      <section className="relative overflow-hidden bg-navy-900 text-sand-50">
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden opacity-50" aria-hidden />
+        <div className="relative mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-32">
+          <div className="mb-14 flex flex-wrap items-end justify-between gap-8">
+            <h2 className="font-serif text-[clamp(3.2rem,8vw,8.5rem)] leading-[0.86] tracking-[-0.045em]" data-reveal>
+              The people <br className="hidden sm:block" />
+              <em className="text-yellow-300">behind it.</em>
+            </h2>
+            <p className="max-w-xs text-[14px] leading-relaxed text-sand-100/70" data-reveal style={d(0.1)}>
+              A small leadership team with one shared job: making sure the house feels like yours the moment you arrive.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PEOPLE.map(([name, role, bio], i) => (
+              <article
+                key={name}
+                data-reveal
+                style={d(i * 0.07)}
+                className="group relative flex min-h-[380px] flex-col justify-between overflow-hidden rounded-sm border border-sand-50/10 bg-navy-950/60 p-7 transition-colors duration-500 hover:border-yellow-300/40 hover:bg-navy-950"
               >
-                <div className={`w-5/12 ${index % 2 === 0 ? "text-right pr-8" : "text-left pl-8"}`}>
-                  <div className="bg-white p-6 rounded-xl shadow-lg border border-gray-100">
-                    <span className="text-yellow-600 font-bold text-lg">{milestone.year}</span>
-                    <h3 className="text-xl font-bold mb-2 text-gray-800">{milestone.title}</h3>
-                    <p className="text-gray-600">{milestone.description}</p>
-                  </div>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-4 -top-6 font-serif text-[9rem] italic leading-none text-sand-50/[0.05] transition-all duration-700 group-hover:-translate-x-3 group-hover:text-yellow-300/15"
+                >
+                  {initials(name)}
+                </span>
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-yellow-600 font-serif text-xl text-sand-50">{initials(name)}</span>
+                <div>
+                  <p className={`${label} text-yellow-300`}>{role}</p>
+                  <h3 className="mt-3 font-serif text-[2.4rem] leading-[0.95]">{name}</h3>
+                  <p className="mt-4 text-[14px] leading-relaxed text-sand-100/65">{bio}</p>
                 </div>
-                <div className="absolute left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                  <div className="w-8 h-8 rounded-full border-4 border-yellow-200 bg-yellow-600" />
-                </div>
-                <div className={`w-5/12 ${index % 2 === 0 ? "pl-8" : "pr-8"}`}>
-                  <div className="relative h-32 rounded-xl overflow-hidden shadow-lg">
-                    <Image
-                      src={milestone.image}
-                      alt={milestone.title}
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                </div>
-              </motion.div>
+              </article>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Executive Team */}
-      <div className="bg-white py-16">
-        <div className="container mx-auto px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl font-bold mb-4 text-yellow-800">Our Leadership</h2>
-            <p className="text-gray-600 max-w-3xl mx-auto">
-              Meet the visionary leaders who guide La Safari Hotel towards excellence.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {executives.map((executive, index) => (
-              <motion.div
-                key={executive.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: index * 0.2 }}
-                viewport={{ once: true }}
-                className="group"
-              >
-                <div className="relative h-80 mb-4 rounded-xl overflow-hidden">
-                  <Image
-                    src={executive.image}
-                    alt={executive.name}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
-                    <h3 className="text-xl font-bold">{executive.name}</h3>
-                    <p className="text-yellow-400 font-medium">{executive.title}</p>
-                  </div>
-                </div>
-                <p className="text-gray-600 text-sm">{executive.description}</p>
-              </motion.div>
+      {/* ───────────── CTA ───────────── */}
+      <section className="relative overflow-hidden bg-yellow-600 text-sand-50">
+        <div className="grain pointer-events-none absolute inset-0 overflow-hidden opacity-70" aria-hidden />
+        <div aria-hidden className="pointer-events-none absolute -bottom-[0.2em] left-0 right-0 overflow-hidden opacity-[0.12]">
+          <div className="marquee marquee-slow">
+            {[0, 1].map((k) => (
+              <span key={k} className="shrink-0 whitespace-nowrap pr-[0.3em] font-serif text-[clamp(8rem,22vw,22rem)] italic leading-none text-navy-950">
+                Karibu nyumbani · Karibu nyumbani ·
+              </span>
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Values */}
-      <div className="bg-white py-16">
-        <div className="container mx-auto px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl font-bold mb-4 text-yellow-800">Our Values</h2>
-            <p className="text-gray-600 max-w-3xl mx-auto">
-              Our core values guide every decision we make and every service we provide.
-            </p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {values.map((value, index) => (
-              <motion.div
-                key={value.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: index * 0.2 }}
-                viewport={{ once: true }}
-                className="bg-white p-8 rounded-xl shadow-lg border border-gray-100 text-center hover:shadow-xl transition-shadow duration-300"
-              >
-                <span className="text-4xl mb-4 block">{value.icon}</span>
-                <h3 className="text-xl font-bold mb-4 text-yellow-700">{value.title}</h3>
-                <p className="text-gray-600">{value.description}</p>
-              </motion.div>
-            ))}
+        <div className="relative mx-auto max-w-[96rem] px-5 py-24 sm:px-8 md:py-32">
+          <p className={`${label} text-navy-950/70`} data-reveal>
+            (04) — Karibu nyumbani: “welcome home”
+          </p>
+          <h2 className="mt-6 max-w-5xl font-serif text-[clamp(3.4rem,9.5vw,10rem)] leading-[0.84] tracking-[-0.045em]" data-reveal style={d(0.08)}>
+            Write the next <em className="text-navy-950">chapter</em> with us.
+          </h2>
+          <div className="mt-12 flex flex-wrap items-center gap-4" data-reveal style={d(0.18)}>
+            <Link href="/rooms" className="group inline-flex items-center gap-3 rounded-full bg-navy-950 py-4 pl-7 pr-3.5 text-[15px] font-semibold text-sand-50 transition hover:bg-navy-800">
+              Book your stay
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-sand-50 text-navy-950 transition-transform duration-500 group-hover:rotate-[-45deg]">
+                <ArrowRight size={16} />
+              </span>
+            </Link>
+            <Link href="/contact" className="group inline-flex items-center gap-2 rounded-full border border-sand-50/45 px-7 py-4 text-[15px] font-medium transition hover:bg-sand-50/10">
+              Talk to us
+              <ArrowUpRight size={16} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
