@@ -18,7 +18,8 @@ const NAV = [
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const isHome = pathname === "/";
+  // Pages with a full-screen photo hero get the clear, floating header
+  const isHome = pathname === "/" || pathname === "/amenities";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { isAdmin, isLoading } = useUserRole();
