@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { supabaseClient } from "@/lib/supabase";
+import { endSession } from "@/lib/firebase/client";
 import { useSession } from "@/context/user-role";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +116,7 @@ function AdminAccount() {
         <Link href="/" className="rounded-full border px-3 py-1.5 hover:bg-gray-100">View site</Link>
         <button
           onClick={async () => {
-            await supabaseClient.auth.signOut();
+            await endSession();
             router.push("/");
             router.refresh();
           }}

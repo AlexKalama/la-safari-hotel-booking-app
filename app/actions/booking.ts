@@ -2,14 +2,16 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { supabaseAdmin } from "@/lib/supabase-admin";
-import { getUser, requireAdmin } from "@/lib/supabase/server";
+import { db } from "@/lib/firebase/admin";
+import { getProfile, getUser, requireAdmin } from "@/lib/session";
 import { HOLD_MINUTES, addDays, isISODate, nightsBetween, priceFor } from "@/lib/booking";
 import { sendBookingEmail } from "@/lib/mailer";
+import { toStay } from "@/lib/stays";
 
 type Result = { error: string } | { ok: true };
 
 const nairobiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
+const nowIso = () => new Date().toISOString();
 
 async function siteUrl() {
   const h = await headers();
@@ -18,14 +20,28 @@ async function siteUrl() {
   return `${proto}://${host}`;
 }
 
-async function bookingForEmail(id: string) {
-  const { data } = await supabaseAdmin
-    .from("bookings")
-    .select("*, rooms(name), packages(name)")
-    .eq("id", id)
-    .single();
-  if (!data) return null;
-  return { ...data, room_name: data.rooms?.name ?? "Room", package_name: data.packages?.name ?? null };
+// One document per room per night: the transaction that claims them is what makes double booking impossible.
+const nightId = (roomId: string, date: string) => `${roomId}_${date}`;
+function nightsOf(checkIn: string, checkOut: string) {
+  const out: string[] = [];
+  for (let n = checkIn; n < checkOut; n = addDays(n, 1)) out.push(n);
+  return out;
+}
+const lockIsLive = (l: FirebaseFirestore.DocumentData | undefined, now: number) =>
+  Boolean(l && (l.status === "confirmed" || (l.status === "pending" && Number(l.expires_at) > now)));
+
+async function releaseNights(bookingId: string) {
+  const snap = await db().collection("nights").where("booking_id", "==", bookingId).get();
+  const batch = db().batch();
+  snap.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+}
+
+async function mailFor(id: string) {
+  const d = await db().collection("bookings").doc(id).get();
+  if (!d.exists) return null;
+  const s = toStay(d.id, d.data()!);
+  return { ...s, room_name: s.rooms?.name ?? "Room", package_name: s.packages?.name ?? null };
 }
 
 // ───────────────────────── Reserve ─────────────────────────
@@ -58,53 +74,72 @@ export async function createBooking(input: {
   if (checkIn > addDays(nairobiToday(), 540)) return { error: "We take bookings up to 18 months ahead." };
   if (!Number.isFinite(adults) || adults < 1) return { error: "At least one adult is needed." };
   if (guestName.length < 2) return { error: "Please add the name the booking is under." };
+  if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{4,64}$/.test(roomId)) return { error: "That room is no longer available." };
 
-  const { data: room } = await supabaseAdmin.from("rooms").select("id, price, capacity").eq("id", roomId).maybeSingle();
-  if (!room) return { error: "That room is no longer available." };
-  if (adults + children > room.capacity) return { error: `This room sleeps up to ${room.capacity}. Please choose a larger room or fewer guests.` };
+  const store = db();
+  const roomSnap = await store.collection("rooms").doc(roomId).get();
+  if (!roomSnap.exists) return { error: "That room is no longer available." };
+  const room = roomSnap.data()!;
+  if (adults + children > Number(room.capacity)) return { error: `This room sleeps up to ${room.capacity}. Please choose a larger room or fewer guests.` };
 
-  let addon = 0;
+  let pkg: FirebaseFirestore.DocumentData | null = null;
   if (packageId) {
-    const { data: pkg } = await supabaseAdmin.from("packages").select("id, price_addon").eq("id", packageId).maybeSingle();
-    if (!pkg) return { error: "That package is no longer offered." };
-    addon = Number(pkg.price_addon);
+    const p = await store.collection("packages").doc(packageId).get();
+    if (!p.exists) return { error: "That package is no longer offered." };
+    pkg = p.data()!;
   }
 
-  // free up any abandoned holds before checking these dates
-  await supabaseAdmin.rpc("release_expired_holds");
+  const { total } = priceFor(Number(room.price), Number(pkg?.price_addon ?? 0), nights);
+  const ref = store.collection("bookings").doc();
+  const expires = Date.now() + HOLD_MINUTES * 60_000;
+  const dates = nightsOf(checkIn, checkOut);
 
-  const { total } = priceFor(Number(room.price), addon, nights);
-  const { data: booking, error } = await supabaseAdmin
-    .from("bookings")
-    .insert({
-      user_id: user.id,
-      room_id: room.id,
-      package_id: packageId || null,
-      guest_name: guestName,
-      guest_email: user.email,
-      guest_phone: guestPhone || null,
-      check_in_date: checkIn,
-      check_out_date: checkOut,
-      adults,
-      children,
-      total_price: total,
-      special_requests: requests || null,
-      hold_expires_at: new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString(),
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    if (error.code === "23P01") return { error: "Someone has just booked some of those nights. Please pick different dates." };
-    console.error("createBooking", error);
+  try {
+    await store.runTransaction(async (tx) => {
+      const locks = await Promise.all(dates.map((n) => tx.get(store.collection("nights").doc(nightId(roomId, n)))));
+      const now = Date.now();
+      if (locks.some((l) => lockIsLive(l.data(), now))) throw new Error("TAKEN");
+      dates.forEach((n) =>
+        tx.set(store.collection("nights").doc(nightId(roomId, n)), { booking_id: ref.id, room_id: roomId, date: n, status: "pending", expires_at: expires })
+      );
+      tx.set(ref, {
+        user_id: user.uid,
+        room_id: roomId,
+        room_name: room.name,
+        room_image: room.image_url ?? null,
+        package_id: packageId || null,
+        package_name: pkg?.name ?? null,
+        guest_name: guestName,
+        guest_email: user.email,
+        guest_phone: guestPhone || null,
+        check_in_date: checkIn,
+        check_out_date: checkOut,
+        nights,
+        adults,
+        children,
+        total_price: total,
+        special_requests: requests || null,
+        status: "pending",
+        payment_status: "unpaid",
+        payment_method: null,
+        payment_id: null,
+        paid_at: null,
+        hold_expires_at: new Date(expires).toISOString(),
+        created_at: nowIso(),
+        updated_at: nowIso(),
+      });
+    });
+  } catch (e) {
+    if (e instanceof Error && e.message === "TAKEN") return { error: "Someone has just booked some of those nights. Please pick different dates." };
+    console.error("createBooking", e);
     return { error: "We couldn't place your reservation. Please try again." };
   }
 
-  // keep the guest's profile details current for next time
-  await supabaseAdmin.from("users").update({ full_name: guestName, ...(guestPhone ? { phone: guestPhone } : {}) }).eq("id", user.id);
+  // keep the guest's details for next time
+  await store.collection("users").doc(user.uid).set({ full_name: guestName, ...(guestPhone ? { phone: guestPhone } : {}) }, { merge: true });
 
   revalidatePath("/reservations");
-  redirect(`/reservations/${booking.id}/pay`);
+  redirect(`/reservations/${ref.id}/pay`);
 }
 
 // ───────────────────────── Pay (simulated) ─────────────────────────
@@ -132,49 +167,58 @@ export async function payBooking(
   const user = await getUser();
   if (!user) return { error: "Please sign in again to finish paying." };
 
-  const { data: b } = await supabaseAdmin.from("bookings").select("*").eq("id", bookingId).eq("user_id", user.id).maybeSingle();
-  if (!b) return { error: "We couldn't find that booking." };
-  if (b.payment_status === "paid") return { ok: true };
-  if (b.status !== "pending") return { error: "This reservation is no longer active. Please make a new one." };
-  if (new Date(b.hold_expires_at).getTime() < Date.now()) {
-    await supabaseAdmin.from("bookings").update({ status: "cancelled" }).eq("id", b.id).eq("status", "pending");
-    revalidatePath("/reservations");
-    return { error: `Your ${HOLD_MINUTES}-minute hold has expired and the room was released. Please reserve again.` };
-  }
-
   let paymentId: string;
   if (payment.method === "mpesa") {
     const phone = payment.phone.replace(/[\s-]/g, "");
     if (!/^(?:\+?254|0)(?:7|1)\d{8}$/.test(phone)) return { error: "Enter a valid Safaricom number, for example 0712 345 678." };
-    paymentId = `S${code(9)}`; // looks like an M-Pesa receipt
+    paymentId = `S${code(9)}`; // shaped like an M-Pesa receipt
   } else {
     const num = payment.number.replace(/\s/g, "");
     if (!/^\d{13,19}$/.test(num) || !luhn(num)) return { error: "That card number doesn't look right." };
     const m = payment.expiry.match(/^(\d{2})\s*\/\s*(\d{2})$/);
     if (!m) return { error: "Use MM/YY for the expiry date." };
-    const exp = new Date(2000 + Number(m[2]), Number(m[1]), 1);
-    if (Number(m[1]) < 1 || Number(m[1]) > 12 || exp <= new Date()) return { error: "That card has expired." };
+    const month = Number(m[1]);
+    if (month < 1 || month > 12 || new Date(2000 + Number(m[2]), month, 1) <= new Date()) return { error: "That card has expired." };
     if (!/^\d{3,4}$/.test(payment.cvc)) return { error: "Check the 3-digit security code on the back of your card." };
     if (payment.name.trim().length < 2) return { error: "Add the name shown on the card." };
-    // test card that always declines, like a real payment provider's sandbox
+    // test card that always declines, like a real payment sandbox
     if (num === "4000000000000002") return { error: "Your bank declined this card. Try another card or pay with M-Pesa." };
     paymentId = `CARD-${num.slice(-4)}-${code(6)}`;
   }
 
-  const { data: paid, error } = await supabaseAdmin
-    .from("bookings")
-    .update({ payment_status: "paid", status: "confirmed", payment_method: payment.method, payment_id: paymentId, paid_at: new Date().toISOString() })
-    .eq("id", b.id)
-    .eq("status", "pending")
-    .select("id")
-    .maybeSingle();
-  if (error || !paid) return { error: "Payment didn't go through. You have not been charged; please try again." };
+  const store = db();
+  const ref = store.collection("bookings").doc(bookingId);
+  try {
+    await store.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const b = snap.data();
+      if (!b || b.user_id !== user.uid) throw new Error("NOT_FOUND");
+      if (b.payment_status === "paid") return;
+      if (b.status !== "pending") throw new Error("INACTIVE");
+      if (new Date(b.hold_expires_at).getTime() < Date.now()) throw new Error("EXPIRED");
+      const nights = nightsOf(b.check_in_date, b.check_out_date).map((n) => store.collection("nights").doc(nightId(b.room_id, n)));
+      const locks = await Promise.all(nights.map((r) => tx.get(r)));
+      if (locks.some((l) => l.data()?.booking_id !== ref.id)) throw new Error("EXPIRED");
+      nights.forEach((r) => tx.update(r, { status: "confirmed", expires_at: null }));
+      tx.update(ref, { payment_status: "paid", status: "confirmed", payment_method: payment.method, payment_id: paymentId, paid_at: nowIso(), updated_at: nowIso() });
+    });
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    if (m === "NOT_FOUND") return { error: "We couldn't find that booking." };
+    if (m === "INACTIVE") return { error: "This reservation is no longer active. Please make a new one." };
+    if (m === "EXPIRED") {
+      await ref.update({ status: "cancelled", updated_at: nowIso() }).catch(() => {});
+      revalidatePath("/reservations");
+      return { error: `Your ${HOLD_MINUTES}-minute hold has expired and the room was released. Please reserve again.` };
+    }
+    console.error("payBooking", e);
+    return { error: "Payment didn't go through. You have not been charged; please try again." };
+  }
 
-  const mail = await bookingForEmail(b.id);
+  const mail = await mailFor(bookingId);
   if (mail) await sendBookingEmail("confirmed", mail, await siteUrl());
-
   revalidatePath("/reservations");
-  revalidatePath(`/reservations/${b.id}`);
+  revalidatePath(`/reservations/${bookingId}`);
   return { ok: true };
 }
 
@@ -183,67 +227,62 @@ export async function payBooking(
 export async function cancelMyBooking(bookingId: string): Promise<Result> {
   const user = await getUser();
   if (!user) return { error: "Please sign in." };
-  const { data: b } = await supabaseAdmin.from("bookings").select("*").eq("id", bookingId).eq("user_id", user.id).maybeSingle();
-  if (!b) return { error: "We couldn't find that booking." };
+  const ref = db().collection("bookings").doc(bookingId);
+  const snap = await ref.get();
+  const b = snap.data();
+  if (!b || b.user_id !== user.uid) return { error: "We couldn't find that booking." };
   if (b.status === "cancelled" || b.status === "completed") return { error: "This booking can't be cancelled." };
   if (b.payment_status === "paid" && b.check_in_date < addDays(nairobiToday(), 2))
     return { error: "Paid stays can be cancelled online up to 48 hours before check-in. Please contact us." };
 
-  await supabaseAdmin
-    .from("bookings")
-    .update({ status: "cancelled", ...(b.payment_status === "paid" ? { payment_status: "refunded" } : {}) })
-    .eq("id", b.id);
+  await ref.update({ status: "cancelled", ...(b.payment_status === "paid" ? { payment_status: "refunded" } : {}), updated_at: nowIso() });
+  await releaseNights(bookingId);
   if (b.payment_status === "paid") {
-    const mail = await bookingForEmail(b.id);
+    const mail = await mailFor(bookingId);
     if (mail) await sendBookingEmail("cancelled", mail, await siteUrl());
   }
   revalidatePath("/reservations");
-  revalidatePath(`/reservations/${b.id}`);
+  revalidatePath(`/reservations/${bookingId}`);
   return { ok: true };
 }
 
 // ───────────────────────── Admin ─────────────────────────
-export async function adminSetBookingStatus(bookingId: string, status: "cancelled" | "completed" | "confirmed"): Promise<Result> {
+export async function adminSetBookingStatus(bookingId: string, status: "cancelled" | "completed"): Promise<Result> {
   try {
     await requireAdmin();
   } catch {
     return { error: "Only admins can do that." };
   }
-  const { data: b } = await supabaseAdmin.from("bookings").select("status, payment_status").eq("id", bookingId).maybeSingle();
+  const ref = db().collection("bookings").doc(bookingId);
+  const b = (await ref.get()).data();
   if (!b) return { error: "Booking not found." };
-  const patch: Record<string, string> = { status };
-  if (status === "cancelled" && b.payment_status === "paid") patch.payment_status = "refunded";
-  const { error } = await supabaseAdmin.from("bookings").update(patch).eq("id", bookingId);
-  if (error) {
-    if (error.code === "23P01") return { error: "Those nights are now taken by another booking." };
-    return { error: error.message };
-  }
+  if (status === "completed" && b.status !== "confirmed") return { error: "Only confirmed stays can be completed." };
+  await ref.update({ status, ...(status === "cancelled" && b.payment_status === "paid" ? { payment_status: "refunded" } : {}), updated_at: nowIso() });
   if (status === "cancelled") {
-    const mail = await bookingForEmail(bookingId);
-    if (mail) await sendBookingEmail("cancelled", mail, await siteUrl());
+    await releaseNights(bookingId);
+    if (b.payment_status === "paid") {
+      const mail = await mailFor(bookingId);
+      if (mail) await sendBookingEmail("cancelled", mail, await siteUrl());
+    }
   }
   revalidatePath("/admin/bookings");
   revalidatePath("/admin");
   return { ok: true };
 }
 
-export async function adminResendConfirmation(bookingId: string): Promise<Result & { sent?: boolean }> {
+export async function adminResendConfirmation(bookingId: string): Promise<Result> {
   try {
     await requireAdmin();
   } catch {
     return { error: "Only admins can do that." };
   }
-  const mail = await bookingForEmail(bookingId);
+  const mail = await mailFor(bookingId);
   if (!mail) return { error: "Booking not found." };
   if (mail.payment_status !== "paid") return { error: "Receipts are sent once a booking is paid." };
   const r = await sendBookingEmail("confirmed", mail, await siteUrl());
-  return r.sent ? { ok: true, sent: true } : { error: "Email isn't set up yet (add the EMAIL_* settings)." };
+  return r.sent ? { ok: true } : { error: "Email isn't set up yet (add the EMAIL_* settings)." };
 }
 
-// ───────────────────────── Account ─────────────────────────
-export async function signOutAction() {
-  const { createSupabaseServer } = await import("@/lib/supabase/server");
-  const supabase = await createSupabaseServer();
-  await supabase.auth.signOut();
-  redirect("/");
+export async function whoAmI() {
+  return getProfile();
 }

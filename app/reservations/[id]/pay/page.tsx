@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getStay } from "@/lib/stays";
-import { getProfile } from "@/lib/supabase/server";
+import { getProfile } from "@/lib/session";
 import { PaymentForm } from "@/components/stays/payment-form";
 import { formatKES, formatStayDate } from "@/lib/booking";
 

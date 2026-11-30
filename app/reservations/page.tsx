@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { getMyStays, type Stay } from "@/lib/stays";
-import { getProfile } from "@/lib/supabase/server";
+import { getProfile } from "@/lib/session";
 import { StatusPill } from "@/components/stays/status";
 import { formatKES, formatStayDate } from "@/lib/booking";
 

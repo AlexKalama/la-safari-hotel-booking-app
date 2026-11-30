@@ -1,0 +1,11 @@
+rules_version = '2';
+// La Safari: every read and write goes through the site's server (Admin SDK),
+// which checks who you are, prices bookings and prevents double booking.
+// Nothing in the browser talks to Firestore directly, so everything is closed here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

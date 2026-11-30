@@ -1,7 +1,8 @@
 "use server";
 
-import { supabaseAdmin } from "@/lib/supabase-admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { db } from "@/lib/firebase/admin";
+import { requireAdmin } from "@/lib/session";
+import { effective, toStay } from "@/lib/stays";
 
 // Define Booking type
 export interface Booking {
@@ -27,20 +28,9 @@ export interface Booking {
 
 export async function getBookings(): Promise<Booking[]> {
   await requireAdmin();
-  await supabaseAdmin.rpc("release_expired_holds");
-  const { data, error } = await supabaseAdmin
-    .from("bookings")
-    .select(`
-      *,
-      rooms:room_id (name),
-      packages:package_id (name)
-    `)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching bookings:", error);
-    return [];
-  }
-
-  return data || [];
+  const snap = await db().collection("bookings").orderBy("created_at", "desc").limit(500).get();
+  return snap.docs.map((d) => {
+    const s = effective(toStay(d.id, d.data()));
+    return { ...s, rooms: { name: s.rooms?.name ?? "Room" }, packages: s.packages ?? undefined } as unknown as Booking;
+  });
 }

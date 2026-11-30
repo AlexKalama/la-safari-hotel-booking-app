@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, Check, Users } from "lucide-react";
 import { BookingPanel } from "@/components/rooms/booking-panel";
 import { getBusy, getPackages, getRoom, getRooms } from "@/lib/rooms";
-import { getProfile } from "@/lib/supabase/server";
+import { getProfile } from "@/lib/session";
 import { formatKES } from "@/lib/booking";
 
 export const dynamic = "force-dynamic";

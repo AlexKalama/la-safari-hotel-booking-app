@@ -1,46 +1,37 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { supabaseClient } from "@/lib/supabase";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 export type UserRole = "user" | "admin";
-type Profile = { full_name: string | null; phone: string | null; role: UserRole };
+type Me = { id: string; email: string; full_name: string | null; phone: string | null; role: UserRole };
+type Ctx = { user: { id: string; email: string } | null; profile: Me | null; role: UserRole | null; isAdmin: boolean; isLoading: boolean; refresh: () => Promise<void> };
 
-type Ctx = { user: User | null; profile: Profile | null; role: UserRole | null; isAdmin: boolean; isLoading: boolean };
+const SessionContext = createContext<Ctx>({ user: null, profile: null, role: null, isAdmin: false, isLoading: true, refresh: async () => {} });
 
-const SessionContext = createContext<Ctx>({ user: null, profile: null, role: null, isAdmin: false, isLoading: true });
-
-// Who is signed in, kept in sync with Supabase Auth across tabs and sign-in/out.
+// Who is signed in, read from the server session; refreshed whenever someone signs in or out.
 export function UserRoleProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [isLoading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let alive = true;
-    const load = async (u: User | null) => {
-      if (!alive) return;
-      setUser(u);
-      if (!u) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
-      const { data } = await supabaseClient.from("users").select("full_name, phone, role").eq("id", u.id).maybeSingle();
-      if (!alive) return;
-      setProfile((data as Profile) ?? { full_name: (u.user_metadata?.full_name as string) ?? null, phone: null, role: "user" });
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch("/api/me", { cache: "no-store" });
+      setMe((await r.json()).user ?? null);
+    } catch {
+      setMe(null);
+    } finally {
       setLoading(false);
-    };
-    supabaseClient.auth.getUser().then(({ data }) => load(data.user));
-    const { data: sub } = supabaseClient.auth.onAuthStateChange((_e, session) => load(session?.user ?? null));
-    return () => {
-      alive = false;
-      sub.subscription.unsubscribe();
-    };
+    }
   }, []);
-
-  const role = profile?.role ?? null;
-  return <SessionContext.Provider value={{ user, profile, role, isAdmin: role === "admin", isLoading }}>{children}</SessionContext.Provider>;
+  useEffect(() => {
+    refresh();
+    const on = () => refresh();
+    window.addEventListener("ls-auth", on);
+    return () => window.removeEventListener("ls-auth", on);
+  }, [refresh]);
+  return (
+    <SessionContext.Provider value={{ user: me ? { id: me.id, email: me.email } : null, profile: me, role: me?.role ?? null, isAdmin: me?.role === "admin", isLoading, refresh }}>
+      {children}
+    </SessionContext.Provider>
+  );
 }
 
 export const useUserRole = () => useContext(SessionContext);

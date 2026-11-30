@@ -5,7 +5,7 @@ import { Menu, X, LogOut, CalendarDays, LayoutDashboard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSession } from "@/context/user-role";
-import { supabaseClient } from "@/lib/supabase";
+import { endSession } from "@/lib/firebase/client";
 
 const NAV = [
   { name: "Home", href: "/" },
@@ -64,7 +64,7 @@ export function SiteHeader() {
   if (pathname.startsWith("/admin")) return null;
 
   const signOut = async () => {
-    await supabaseClient.auth.signOut();
+    await endSession();
     setMenu(false);
     setOpen(false);
     router.push("/");

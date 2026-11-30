@@ -1,129 +1,34 @@
-"use client";
+import { db } from "@/lib/firebase/admin";
+import { requireAdmin } from "@/lib/session";
+import { RoleToggle } from "@/components/admin/editors";
 
-import { useState, useEffect } from "react";
-import { supabaseClient } from "@/lib/supabase";
-import type { UserData, UserRole } from "@/lib/users";
-import { updateUserRoleAction } from "./actions";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+export const dynamic = "force-dynamic";
 
-export default function UsersManagementPage() {
-  const [users, setUsers] = useState<UserData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [updatingUser, setUpdatingUser] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const fetchUsers = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabaseClient.from("users").select("*");
-      if (error) throw error;
-      setUsers(data || []);
-    } catch (error) {
-      console.error("Error fetching users:", error);
-      toast.error("Failed to load users");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleUserRole = async (userId: string, currentRole: UserRole) => {
-    setUpdatingUser(userId);
-    try {
-      const newRole = currentRole === "admin" ? "user" : "admin";
-      const success = await updateUserRoleAction(userId, newRole);
-      
-      if (success) {
-        // Update the local state
-        setUsers(users.map(user => 
-          user.id === userId ? { ...user, role: newRole } : user
-        ));
-        toast.success(`User role updated to ${newRole}`);
-      } else {
-        throw new Error("Failed to update user role");
-      }
-    } catch (error) {
-      console.error("Error updating user role:", error);
-      toast.error("Failed to update user role");
-    } finally {
-      setUpdatingUser(null);
-    }
-  };
-
+export default async function AdminUsers() {
+  const me = await requireAdmin();
+  const snap = await db().collection("users").get();
+  const users = snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as { email: string; full_name?: string; phone?: string; role?: string; created_at?: { toDate?: () => Date } }) }))
+    .sort((a, b) => (a.role === "admin" ? -1 : 0) - (b.role === "admin" ? -1 : 0));
   return (
-    <div className="container mx-auto py-10">
-      <h1 className="text-3xl font-bold mb-8">User Management</h1>
-      
-      {loading ? (
-        <div className="flex justify-center items-center min-h-[300px]">
-          <Loader2 className="h-8 w-8 animate-spin text-yellow-700" />
-        </div>
-      ) : (
-        <Table>
-          <TableCaption>A list of all users in the system</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Created At</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center py-10">
-                  No users found
-                </TableCell>
-              </TableRow>
-            ) : (
-              users.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">{user.email}</TableCell>
-                  <TableCell>
-                    <span className={`px-2 py-1 rounded-full text-xs ${
-                      user.role === "admin" 
-                        ? "bg-yellow-100 text-yellow-800" 
-                        : "bg-gray-100 text-gray-800"
-                    }`}>
-                      {user.role}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    {user.created_at ? new Date(user.created_at).toLocaleString() : "N/A"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => toggleUserRole(user.id, user.role)}
-                      disabled={updatingUser === user.id}
-                    >
-                      {updatingUser === user.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                      ) : null}
-                      {user.role === "admin" ? "Make User" : "Make Admin"}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      )}
+    <div>
+      <h1 className="font-serif text-5xl text-navy-900">Guests & staff</h1>
+      <div className="mt-8 overflow-hidden rounded-3xl bg-white ring-1 ring-navy-900/5">
+        {users.map((u) => (
+          <div key={u.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-navy-900/5 px-6 py-4 last:border-0">
+            <div>
+              <p className="font-medium">
+                {u.full_name || "—"} {u.role === "admin" && <span className="ml-2 rounded-full bg-yellow-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-yellow-900">Admin</span>}
+              </p>
+              <p className="text-sm text-navy-700/70">
+                {u.email}
+                {u.phone ? ` · ${u.phone}` : ""}
+              </p>
+            </div>
+            <RoleToggle id={u.id} role={u.role === "admin" ? "admin" : "user"} self={u.id === me.id} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
-import { supabaseClient } from "@/lib/supabase";
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { firebaseAuth, startSession } from "@/lib/firebase/client";
+import { useSession } from "@/context/user-role";
 
 type Mode = "sign-in" | "sign-up" | "forgot";
 
@@ -37,6 +39,11 @@ export function AuthForm({ initial }: { initial: Mode }) {
   const [error, setError] = useState<string | null>(params?.get("error") ?? null);
   const [sent, setSent] = useState<null | "confirm" | "reset">(null);
   const card = useRef<HTMLDivElement>(null);
+  const { user, isLoading } = useSession();
+  useEffect(() => {
+    if (!isLoading && user && !busy) router.replace(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, user]);
 
   // gentle 3D tilt toward the pointer
   const onMove = (e: React.PointerEvent) => {
@@ -61,45 +68,48 @@ export function AuthForm({ initial }: { initial: Mode }) {
     const password = String(f.get("password") || "");
     setBusy(true);
     try {
-      const origin = window.location.origin;
+      const auth = firebaseAuth();
       if (mode === "forgot") {
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-          redirectTo: `${origin}/auth/callback?next=${encodeURIComponent("/account/password")}`,
+        await sendPasswordResetEmail(auth, email).catch((e) => {
+          // don't reveal whether an account exists
+          if (!/user-not-found/.test(String(e?.code))) throw e;
         });
-        if (error) throw error;
         setSent("reset");
         return;
       }
       if (mode === "sign-up") {
         const full_name = String(f.get("full_name") || "").trim();
         const phone = String(f.get("phone") || "").trim();
+        if (full_name.length < 2) throw new Error("Please add your full name.");
         if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
-        const { data, error } = await supabaseClient.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name, phone }, emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          setSent("confirm");
-          return;
-        }
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(cred.user, { displayName: full_name }).catch(() => {});
+        await startSession(await cred.user.getIdToken(), { full_name, phone });
       } else {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        await startSession(await cred.user.getIdToken());
       }
       router.replace(next);
       router.refresh();
     } catch (err: unknown) {
+      const code = String((err as { code?: string })?.code ?? "");
       const msg = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setError(
-        /invalid login credentials/i.test(msg)
+        /invalid-credential|wrong-password|user-not-found|invalid-login/.test(code)
           ? "That email and password don't match. Try again or reset your password."
-          : /email not confirmed/i.test(msg)
-            ? "Please confirm your email first. We sent you a link."
-            : /already registered/i.test(msg)
-              ? "There's already an account with this email. Sign in instead."
-              : msg
+          : /email-already-in-use/.test(code)
+            ? "There's already an account with this email. Sign in instead."
+            : /weak-password/.test(code)
+              ? "Choose a stronger password (at least 8 characters)."
+              : /invalid-email/.test(code)
+                ? "That email address doesn't look right."
+                : /too-many-requests/.test(code)
+                  ? "Too many attempts. Please wait a minute and try again."
+                  : /network-request-failed/.test(code)
+                    ? "You seem to be offline. Check your connection."
+                    : /operation-not-allowed|configuration-not-found/.test(code)
+                      ? "Sign-in isn't switched on for this site yet."
+                      : msg.replace(/^Firebase: /, "")
       );
     } finally {
       setBusy(false);
@@ -129,8 +139,8 @@ export function AuthForm({ initial }: { initial: Mode }) {
           <h2 className="mt-6 font-serif text-4xl text-sand-50">Check your inbox.</h2>
           <p className="mx-auto mt-3 max-w-xs text-[14px] leading-relaxed text-sand-100/70">
             {sent === "confirm"
-              ? "We sent a confirmation link to your email. Open it to activate your account and continue your booking."
-              : "If an account exists for that email, a reset link is on its way."}
+              ? "Your account is ready."
+              : "If an account exists for that email, a reset link is on its way. Follow it, then sign in with your new password."}
           </p>
           <button onClick={() => (setSent(null), setMode("sign-in"))} className="mt-8 text-sm font-semibold text-yellow-300 underline-offset-4 hover:underline">
             Back to sign in
